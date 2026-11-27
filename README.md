@@ -14,9 +14,9 @@ Zelfverbeterend AI-systeem met RAG, vector database (Qdrant) en lokale LLM via O
 Download en installeer Ollama:  
 https://ollama.com
 
-Download daarna een model:
+Download daarna het standaard model:
 ```bash
-ollama pull llama3.2
+ollama pull qwen3.5:4b
 ```
 
 ### 2. Repository clonen
@@ -42,11 +42,11 @@ python nexus.py
 ```python
 from nexus import Nexus
 
-nexus = Nexus()
+nexus = Nexus()  # gebruikt standaard qwen3.5:4b
 antwoord = nexus.generate("Hoe maak ik een sterk wachtwoord?")
 print(antwoord)
 ```
 
 ## Opmerkingen
 - Het geheugen wordt opgeslagen in de map `nexus_qdrant`.
-- Je kunt het model aanpassen in de `Nexus()` constructor (bijv. `model="mistral"`).
+- Standaard model is `qwen3.5:4b`. Je kunt het aanpassen: `Nexus(model="llama3.2")`.
