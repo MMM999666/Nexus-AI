@@ -7,7 +7,7 @@ from sentence_transformers import SentenceTransformer
 
 
 class Nexus:
-    def __init__(self, path: str = "./nexus_qdrant", model: str = "llama3.2"):
+    def __init__(self, path: str = "./nexus_qdrant", model: str = "qwen3.5:4b"):
         self.client = QdrantClient(path=path)
         self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
         self.collection_name = "nexus_memory"
