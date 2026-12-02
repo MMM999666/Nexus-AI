@@ -1,12 +1,13 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve** en **autonome modus**. Draait volledig lokaal via Ollama + Qdrant.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **open-source chip-design tools**.
 
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
 - Ingebouwde tools: calculator, bestanden, systeeminfo, TTS, image, ComfyUI
+- **Chip-design tools** (Yosys, Icarus Verilog, Verilog-generator, OpenROAD-status)
 - **Zelf-monitoring**: logging, health check, performance review
 - **Auto-improve**: analyseert problemen en stelt verbeteringen voor
 - **Autonome modus**: maakt een plan en voert stappen zelfstandig uit
@@ -36,10 +37,12 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
    ```
 5. (Optioneel) ComfyUI:
    - Installeer ComfyUI en start het (poort 8188)
-   - Download modellen (FLUX, Wan, etc.)
-   - Optioneel: plaats workflow JSON's in de `workflows/` map
-6. (Optioneel) Kennis: plaats `.txt` bestanden in de map `knowledge/`
-7. Start:
+6. (Optioneel) Chip tools:
+   - Yosys: `apt install yosys` of van https://github.com/YosysHQ/yosys
+   - Icarus Verilog: `apt install iverilog`
+   - OpenROAD / OpenLane: zie https://openroad.readthedocs.io
+7. (Optioneel) Kennis: plaats `.txt` bestanden in de map `knowledge/`
+8. Start:
    ```bash
    python nexus.py
    ```
@@ -49,9 +52,9 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
 from nexus import Nexus
 
 nexus = Nexus()
-print(nexus.generate("Wat is 15 * 23?"))
-print(nexus.autonomous_run("Maak een plan om een lokale AI-assistent te verbeteren"))
-print(nexus.auto_improve())
+print(nexus.generate("TOOL: generate_verilog(4-bit counter met enable)"))
+print(nexus.generate("TOOL: yosys_synth(top.v)"))
+print(nexus.generate("TOOL: chip_example_flow(simpele AND-poort)"))
 ```
 
 ### CLI extra commando's
@@ -60,14 +63,19 @@ print(nexus.auto_improve())
 - `improve` — auto-improve suggesties
 - `auto <doel>` — start autonome modus
 
-## Belangrijk over “alles weten”
-Nexus is een **lokale agent**. Het kan:
-- Jouw eigen kennisbestanden laden (`knowledge/` map)
-- Tools gebruiken
-- Zichzelf controleren en verbeteren
-- Autonoom plannen en stappen uitvoeren
+## Chip design
+Nexus kan nu:
+- Verilog-skeletons genereren
+- Yosys-synthese aanroepen (als geïnstalleerd)
+- Icarus-simulatie aanroepen
+- OpenROAD-status checken
+- Kennis uit `knowledge/` (bijv. sky130 guidelines) gebruiken
 
-Het kan **niet** magisch alle kennis van de mensheid hebben. Hoe meer goede lokale modellen, workflows en kennisbestanden je toevoegt, hoe sterker het wordt.
+**Beperkingen (eerlijk):**
+- Geen volledige autonome “van spec tot productie-GDSII”. Dat vereist commerciële tools (Cadence Cerebrus, Synopsys etc.) + foundry PDK’s.
+- Open-source flow (OpenLane + sky130) is het dichtste wat lokaal haalbaar is.
+- Verificatie blijft cruciaal — LLM’s kunnen fouten maken in RTL.
+- Fysieke fabricage hangt af van externe foundries (TinyTapeout, efabless, etc.).
 
 ## Logging
 Alles wordt gelogd in `nexus.log`.
