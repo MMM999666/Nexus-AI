@@ -63,7 +63,7 @@ class Nexus:
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=384, distance=Distance.COSINE),
             )
-        logger.info("Nexus geïnitialiseerd (met multi-agent ChipTools)")
+        logger.info("Nexus geïnitialiseerd (met advanced ChipTools)")
 
     def _register_builtin_tools(self) -> None:
         self.register_tool("calculator", self._tool_calculator)
@@ -77,13 +77,18 @@ class Nexus:
         self.register_tool("health_check", self._tool_health_check)
         self.register_tool("review_performance", self._tool_review_performance)
         self.register_tool("ingest_knowledge", self._tool_ingest_knowledge)
+        # Advanced chip tools
         self.register_tool("generate_verilog", self._tool_generate_verilog)
         self.register_tool("generate_verilog_multi", self._tool_generate_verilog_multi)
+        self.register_tool("generate_testbench", self._tool_generate_testbench)
+        self.register_tool("full_verification_flow", self._tool_full_verification_flow)
         self.register_tool("yosys_synth", self._tool_yosys_synth)
         self.register_tool("iverilog_sim", self._tool_iverilog_sim)
+        self.register_tool("formal_check", self._tool_formal_check)
+        self.register_tool("generate_openlane_config", self._tool_generate_openlane_config)
         self.register_tool("chip_status", self._tool_chip_status)
-        self.register_tool("chip_example_flow", self._tool_chip_example_flow)
         self.register_tool("openlane_flow", self._tool_openlane_flow)
+        self.register_tool("chip_example_flow", self._tool_chip_example_flow)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
@@ -183,6 +188,12 @@ class Nexus:
     def _tool_generate_verilog_multi(self, description: str) -> str:
         return self.chip.generate_verilog_multiagent(description)
 
+    def _tool_generate_testbench(self, description: str) -> str:
+        return self.chip.generate_testbench(description)
+
+    def _tool_full_verification_flow(self, description: str) -> str:
+        return self.chip.full_verification_flow(description)
+
     def _tool_yosys_synth(self, verilog_file: str) -> str:
         return self.chip.yosys_synth(verilog_file)
 
@@ -192,14 +203,20 @@ class Nexus:
             return "Geef verilog_file[,tb_file]"
         return self.chip.iverilog_sim(parts[0], parts[1] if len(parts) > 1 else None)
 
+    def _tool_formal_check(self, verilog_file: str) -> str:
+        return self.chip.formal_check(verilog_file)
+
+    def _tool_generate_openlane_config(self, design: str = "top") -> str:
+        return self.chip.generate_openlane_config(design)
+
     def _tool_chip_status(self) -> str:
         return self.chip.openlane_status()
 
-    def _tool_chip_example_flow(self, description: str) -> str:
-        return self.chip.example_flow(description)
-
     def _tool_openlane_flow(self, design: str = "top") -> str:
         return self.chip.openlane_flow(design)
+
+    def _tool_chip_example_flow(self, description: str) -> str:
+        return self.chip.example_flow(description)
 
     def _load_config(self, config_path: str) -> None:
         try:
@@ -310,7 +327,7 @@ Vraag: {prompt}
 
 
 if __name__ == "__main__":
-    print("Nexus-AI met multi-agent Verilog. Typ 'exit' om te stoppen.\n")
+    print("Nexus-AI met advanced chip tools. Typ 'exit' om te stoppen.\n")
     nexus = Nexus()
     while True:
         try:
