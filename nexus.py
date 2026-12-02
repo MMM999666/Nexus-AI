@@ -3,6 +3,7 @@ import json
 import requests
 import os
 import math
+import subprocess
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Callable
 from qdrant_client import QdrantClient
@@ -17,6 +18,7 @@ class Nexus:
         model: str = "qwen3.5:4b",
         verifier_model: Optional[str] = None,
         config_path: Optional[str] = None,
+        image_api_url: str = "http://127.0.0.1:7860/sdapi/v1/txt2img",
     ):
         self.client = QdrantClient(path=path)
         self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
@@ -24,8 +26,11 @@ class Nexus:
         self.model = model
         self.verifier_model = verifier_model or model
         self.ollama_url = "http://localhost:11434/api/generate"
+        self.image_api_url = image_api_url
         self.memory_export_dir = Path("./memory_export")
+        self.output_dir = Path("./outputs")
         self.memory_export_dir.mkdir(exist_ok=True)
+        self.output_dir.mkdir(exist_ok=True)
         self.tools: Dict[str, Callable] = {}
         self.history: List[Dict[str, str]] = []
 
@@ -46,10 +51,11 @@ class Nexus:
         self.register_tool("write_file", self._tool_write_file)
         self.register_tool("list_dir", self._tool_list_dir)
         self.register_tool("system_info", self._tool_system_info)
+        self.register_tool("tts", self._tool_tts)
+        self.register_tool("generate_image", self._tool_generate_image)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
-            # Veilige evaluatie
             allowed = {"__builtins__": {}, "math": math, "abs": abs, "round": round}
             result = eval(expression, allowed)
             return str(result)
@@ -80,12 +86,52 @@ class Nexus:
     def _tool_system_info(self) -> str:
         return f"Model: {self.model}\nWerkmap: {os.getcwd()}\nTools: {list(self.tools.keys())}"
 
+    def _tool_tts(self, text: str, voice: str = "en_US-lessac-medium") -> str:
+        """Lokale TTS via Piper (moet geïnstalleerd zijn)."""
+        try:
+            out_file = self.output_dir / f"tts_{uuid.uuid4().hex[:8]}.wav"
+            cmd = ["python", "-m", "piper", "-m", voice, "-f", str(out_file), "--", text]
+            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+            if result.returncode == 0:
+                return f"Audio opgeslagen: {out_file}"
+            return f"TTS-fout: {result.stderr}"
+        except FileNotFoundError:
+            return "Piper niet gevonden. Installeer met: pip install piper-tts"
+        except Exception as e:
+            return f"TTS-fout: {e}"
+
+    def _tool_generate_image(self, prompt: str) -> str:
+        """Image-generatie via lokale Automatic1111/ComfyUI API."""
+        try:
+            payload = {
+                "prompt": prompt,
+                "steps": 20,
+                "width": 512,
+                "height": 512,
+            }
+            response = requests.post(self.image_api_url, json=payload, timeout=120)
+            if response.status_code == 200:
+                # Automatic1111 geeft base64 terug
+                data = response.json()
+                if "images" in data and data["images"]:
+                    import base64
+                    img_data = base64.b64decode(data["images"][0])
+                    out_file = self.output_dir / f"img_{uuid.uuid4().hex[:8]}.png"
+                    out_file.write_bytes(img_data)
+                    return f"Afbeelding opgeslagen: {out_file}"
+            return f"Image API fout: {response.status_code} - {response.text[:200]}"
+        except requests.exceptions.ConnectionError:
+            return "Image API niet bereikbaar. Start Automatic1111 of ComfyUI op poort 7860."
+        except Exception as e:
+            return f"Image-fout: {e}"
+
     def _load_config(self, config_path: str) -> None:
         try:
             with open(config_path, "r", encoding="utf-8") as f:
                 cfg = json.load(f)
             self.model = cfg.get("model", self.model)
             self.verifier_model = cfg.get("verifier_model", self.verifier_model)
+            self.image_api_url = cfg.get("image_api_url", self.image_api_url)
         except Exception as e:
             print(f"Config laden mislukt: {e}")
 
@@ -174,7 +220,6 @@ Antwoord duidelijk en nauwkeurig:"""
 
         antwoord = self._call_llm(full_prompt)
 
-        # Eenvoudige tool-detectie
         if use_tools and antwoord.startswith("TOOL:"):
             try:
                 tool_call = antwoord[5:].strip()
@@ -188,7 +233,6 @@ Antwoord duidelijk en nauwkeurig:"""
             except Exception as e:
                 antwoord += f"\n[Tool-fout: {e}]"
 
-        # Verificatie
         for _ in range(max_iterations):
             if antwoord.startswith("["):
                 break
