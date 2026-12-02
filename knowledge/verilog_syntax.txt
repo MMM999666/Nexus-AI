@@ -1,0 +1,84 @@
+Verilog Syntax Handleiding (synthesizable RTL)
+
+=== Basisstructuur ===
+module naam (
+  input  wire       clk,
+  input  wire       rst,
+  input  wire [7:0] data_in,
+  output reg  [7:0] data_out
+);
+  // inhoud
+endmodule
+
+=== Datatypes ===
+- wire   : combinatorische signalen
+- reg    : registers / sequential logic
+- integer: tellers, loops
+- parameter / localparam : constanten
+
+=== Operators ===
+Aritmetisch: + - * / %
+Logisch: && || !
+Bitwise: & | ^ ~
+Relational: == != < > <= >=
+Shift: << >>
+Concatenatie: {a, b}
+Replicatie: {4{1'b0}}
+
+=== Continue assignment ===
+assign out = a & b | c;
+assign {carry, sum} = a + b;
+
+=== Sequential (flip-flops) ===
+always @(posedge clk) begin
+  if (rst)
+    q <= 0;
+  else
+    q <= d;
+end
+
+=== Combinatorisch ===
+always @(*) begin
+  out = a & b;
+end
+
+=== Control flow ===
+if (sel == 2'b00)
+  out = a;
+else if (sel == 2'b01)
+  out = b;
+else
+  out = c;
+
+case (op)
+  2'b00: result = a + b;
+  2'b01: result = a - b;
+  default: result = 0;
+endcase
+
+=== Instantiatie ===
+counter #(.WIDTH(8)) u_counter (
+  .clk(clk), .rst(rst), .count(count)
+);
+
+=== Belangrijke regels ===
+- Synchronous reset prefereren
+- <= (non-blocking) in sequential blocks
+- = (blocking) in combinatorische blocks
+- Geen latches: alle paden moeten een waarde toekennen
+- Geen #delays in RTL
+- Geen $display in RTL (alleen in testbenches)
+
+=== Voorbeeld: 4-bit up-counter ===
+module counter (
+  input  wire       clk,
+  input  wire       rst,
+  output reg  [3:0] count
+);
+  always @(posedge clk) begin
+    if (rst)
+      count <= 4'd0;
+    else
+      count <= count + 1;
+  end
+endmodule
