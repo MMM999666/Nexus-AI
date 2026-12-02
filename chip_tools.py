@@ -1,7 +1,7 @@
 """Advanced open-source chip design tools for Nexus-AI.
-Multi-agent RTL generation + testbench + verification loop + formal + OpenLane.
-Integrates best practices from VerilogCoder, HaVen, RTLLM, OpenLane, SymbiYosys.
-Requires local tools: yosys, iverilog, optionally sby, openlane/docker.
+Production-grade multi-agent RTL generation + testbench + verification + formal + LibreLane/OpenLane.
+Best practices from: VerilogCoder, HaVen, PromptV, RTLLM, SymbiYosys, LibreLane.
+Fully local. Requires: yosys, iverilog; optional: sby (OSS CAD Suite), docker (for LibreLane/OpenLane).
 """
 import subprocess
 import shutil
@@ -30,7 +30,7 @@ class ChipTools:
                 return f"[FOUT exit {result.returncode}]\n{out}"
             return out or "OK"
         except FileNotFoundError:
-            return f"Tool niet gevonden: {cmd[0]}. Installeer eerst."
+            return f"Tool niet gevonden: {cmd[0]}. Installeer eerst (OSS CAD Suite aanbevolen)."
         except Exception as e:
             return f"Fout: {e}"
 
@@ -47,143 +47,178 @@ class ChipTools:
         if not code.startswith("module") and "module" in code:
             idx = code.find("module")
             code = code[idx:]
-        # Remove trailing non-code
         if "endmodule" in code:
             end = code.rfind("endmodule")
             code = code[:end + len("endmodule")]
         return code.strip()
 
     def generate_verilog(self, description: str, module_name: str = "top") -> str:
-        """Enkelvoudige generatie."""
         path = self.work_dir / f"{module_name}.v"
         if not self.llm_call:
             skeleton = f"module {module_name}(input clk, input rst);\n// TODO\nendmodule\n"
             path.write_text(skeleton, encoding="utf-8")
             return f"Skeleton naar {path}"
-        prompt = f"""Je bent een senior Verilog RTL-engineer.
-Schrijf een complete, synthetiseerbare Verilog-module.
+        prompt = f"""Je bent een senior Verilog RTL-engineer met 20+ jaar ervaring.
+Schrijf een complete, 100% synthetiseerbare Verilog-module.
 
-Module: {module_name}
+Module naam: {module_name}
 Specificatie: {description}
 
-Eisen: synthetiseerbaar met Yosys, geen placeholders, alleen pure Verilog, geen uitleg.
-Geef alleen de code."""
+Strikte eisen (geen hallucinaties):
+- Alleen pure synthesizable Verilog (geen systemverilog tenzij nodig)
+- Correcte synchronous reset
+- Geen placeholders, geen TODO, geen comments buiten de code
+- Geen niet-bestaande modules of IP
+- Yosys-compatible
+- Alleen de module-code, geen uitleg
+
+Code:"""
         code = self._clean_verilog(self.llm_call(prompt))
         path.write_text(code, encoding="utf-8")
         return f"Verilog naar {path}\n\n--- Code ---\n{code[:2000]}"
 
     def generate_testbench(self, description: str, module_name: str = "top", verilog_path: Optional[str] = None) -> str:
-        """Genereer een testbench met LLM."""
         if not self.llm_call:
             return "Geen LLM voor testbench."
         tb_path = self.work_dir / f"{module_name}_tb.v"
         code_snippet = ""
         if verilog_path and Path(verilog_path).exists():
-            code_snippet = Path(verilog_path).read_text(encoding="utf-8")[:1500]
+            code_snippet = Path(verilog_path).read_text(encoding="utf-8")[:2000]
 
-        prompt = f"""Je bent een expert in Verilog testbenches.
-Schrijf een complete, self-checking testbench voor de volgende module.
+        prompt = f"""Je bent een expert Verilog verification engineer.
+Schrijf een complete, self-checking testbench.
 
-Module naam: {module_name}
+DUT: {module_name}
 Specificatie: {description}
 
-Huidige module code (indien beschikbaar):
+DUT code (indien beschikbaar):
 {code_snippet}
 
 Eisen:
-- Instantieer de DUT
-- Genereer clock
-- Test belangrijke cases (reset, normal, edge cases)
-- Self-checking met $display en $finish bij fouten
+- Instantieer de DUT correct
+- Clock generator
+- Reset sequence
+- Test belangrijke functionaliteit + edge cases
+- Self-checking: $display bij success/fail + $finish
 - Alleen pure Verilog, geen uitleg
 
-Geef alleen de testbench-code."""
+Code:"""
         tb = self._clean_verilog(self.llm_call(prompt))
-        # Ensure it starts with module
         if not tb.startswith("module"):
             tb = f"module {module_name}_tb;\n{tb}\nendmodule\n"
         tb_path.write_text(tb, encoding="utf-8")
         return f"Testbench naar {tb_path}\n\n--- TB ---\n{tb[:1500]}"
 
-    def generate_verilog_multiagent(self, description: str, module_name: str = "top", max_rounds: int = 2) -> str:
-        """Multi-agent Writer + Reviewer."""
+    def generate_verilog_multiagent(self, description: str, module_name: str = "top", max_rounds: int = 3) -> str:
+        """Advanced multi-agent: Planner → Writer → Reviewer (inspired by VerilogCoder + PromptV + HaVen)."""
         if not self.llm_call:
             return "Geen LLM."
         path = self.work_dir / f"{module_name}.v"
         log = []
 
-        writer_prompt = f"""Je bent de Writer-agent, senior Verilog RTL-engineer.
-Schrijf complete synthetiseerbare Verilog.
+        # Planner
+        planner_prompt = f"""Je bent de Planner-agent. Analyseer de specificatie en maak een duidelijk implementatieplan.
+Specificatie: {description}
+Module: {module_name}
+
+Plan: poorten, interne signalen, state machines (indien nodig), reset strategie, belangrijke functionaliteit.
+Alleen het plan, geen code."""
+        plan = self.llm_call(planner_prompt).strip()
+        log.append(f"=== Planner ===\n{plan[:600]}")
+
+        # Writer
+        writer_prompt = f"""Je bent de Writer-agent, senior RTL-engineer.
+Implementeer exact volgens het plan.
+
+Plan:\n{plan}
 
 Module: {module_name}
 Specificatie: {description}
 
-Eisen: Yosys-synthetiseerbaar, correcte reset, geen TODO, alleen code.
+Strikte eisen: pure synthesizable Verilog, synchronous reset, geen hallucinaties, alleen code.
 Code:"""
         code = self._clean_verilog(self.llm_call(writer_prompt))
-        log.append(f"=== Writer ===\n{code[:800]}")
+        log.append(f"=== Writer ===\n{code[:700]}")
 
+        # Reviewer rounds
         for r in range(1, max_rounds + 1):
-            reviewer_prompt = f"""Je bent de Reviewer-agent, strenge Verilog expert.
-Controleer op syntax, synthesizability, volledigheid t.o.v.: {description}
+            reviewer_prompt = f"""Je bent de Reviewer-agent (strenge expert). Controleer op:
+- Correctheid t.o.v. specificatie: {description}
+- Synthesizability (Yosys)
+- Reset, edge cases, geen inventies
 
-Code:
-{code}
+Plan was:\n{plan[:400]}
 
-Als goed: alleen GOED
-Anders: volledige verbeterde code (alleen code)."""
+Code:\n{code}
+
+Als perfect: alleen GOED
+Anders: volledige verbeterde code (alleen de module)."""
             feedback = self.llm_call(reviewer_prompt).strip()
-            log.append(f"=== Reviewer {r} ===\n{feedback[:600]}")
+            log.append(f"=== Reviewer {r} ===\n{feedback[:500]}")
             if feedback.upper().startswith("GOED"):
-                log.append("Goedgekeurd.")
+                log.append("Goedgekeurd door reviewer.")
                 break
             code = self._clean_verilog(feedback)
-            log.append("Verbeterd.")
+            log.append("Code verbeterd.")
 
         path.write_text(code, encoding="utf-8")
-        return f"Multi-agent naar {path}\n\n" + "\n\n".join(log) + f"\n\n--- Finale ---\n{code[:1800]}"
+        return f"Advanced multi-agent naar {path}\n\n" + "\n\n".join(log) + f"\n\n--- Finale ---\n{code[:1800]}"
 
     def full_verification_flow(self, description: str, module_name: str = "top") -> str:
-        """Volledige loop: multi-agent RTL + testbench + sim + critique."""
+        """Complete loop: advanced multi-agent RTL + TB + sim + optional formal + auto-fix."""
         results = []
-        # 1. Multi-agent RTL
         rtl_result = self.generate_verilog_multiagent(description, module_name)
-        results.append(f"=== RTL ===\n{rtl_result[:1000]}")
+        results.append(f"=== RTL (multi-agent) ===\n{rtl_result[:1200]}")
         v_path = self.work_dir / f"{module_name}.v"
 
-        # 2. Testbench
         tb_result = self.generate_testbench(description, module_name, str(v_path))
-        results.append(f"=== TB ===\n{tb_result[:800]}")
+        results.append(f"=== Testbench ===\n{tb_result[:700]}")
         tb_path = self.work_dir / f"{module_name}_tb.v"
 
-        # 3. Simulate if tools available
         sim_result = self.iverilog_sim(str(v_path.name), str(tb_path.name))
-        results.append(f"=== SIM ===\n{sim_result[:800]}")
+        results.append(f"=== Simulatie ===\n{sim_result[:700]}")
 
-        # 4. Optional critique if sim failed
-        if "[FOUT" in sim_result or "error" in sim_result.lower():
+        if "[FOUT" in sim_result or "error" in sim_result.lower() or "fail" in sim_result.lower():
             if self.llm_call:
-                fix_prompt = f"""De simulatie faalde. Verbeter de Verilog of testbench.
+                fix_prompt = f"""Simulatie faalde. Verbeter de RTL (of TB indien nodig).
 
-RTL:
-{v_path.read_text(encoding='utf-8')[:1200] if v_path.exists() else ''}
+RTL:\n{v_path.read_text(encoding='utf-8')[:1500] if v_path.exists() else ''}
 
-TB:
-{tb_path.read_text(encoding='utf-8')[:800] if tb_path.exists() else ''}
+TB:\n{tb_path.read_text(encoding='utf-8')[:800] if tb_path.exists() else ''}
 
-Fout:
-{sim_result[:500]}
+Fout:\n{sim_result[:600]}
 
-Geef alleen de verbeterde Verilog-code."""
+Specificatie: {description}
+
+Geef alleen de verbeterde Verilog-module code."""
                 fixed = self._clean_verilog(self.llm_call(fix_prompt))
                 v_path.write_text(fixed, encoding="utf-8")
-                results.append("=== Auto-fix toegepast ===")
+                results.append("=== Auto-fix toegepast op RTL ===")
+
+        # Optional formal
+        formal_result = self.formal_check(str(v_path.name))
+        results.append(f"=== Formal (optioneel) ===\n{formal_result[:500]}")
 
         return "\n\n".join(results)
 
+    def generate_formal_properties(self, description: str, module_name: str = "top") -> str:
+        """Genereer basis formal assertions (voor SymbiYosys)."""
+        if not self.llm_call:
+            return "Geen LLM."
+        prompt = f"""Schrijf basis formal properties (assert/assume) voor SymbiYosys voor deze module.
+Module: {module_name}
+Specificatie: {description}
+
+Gebruik `ifdef FORMAL ... `endif. Alleen de properties, geen volledige module.
+Voorbeelden: reset, overflow, basic functional invariants."""
+        props = self.llm_call(prompt).strip()
+        path = self.work_dir / f"{module_name}_formal.v"
+        path.write_text(props, encoding="utf-8")
+        return f"Formal properties naar {path}\n\n{props[:1000]}"
+
     def yosys_synth(self, verilog_file: str) -> str:
         if not shutil.which("yosys"):
-            return "Yosys niet gevonden."
+            return "Yosys niet gevonden. Installeer OSS CAD Suite."
         script = self.work_dir / "synth.ys"
         script.write_text(f"read_verilog {verilog_file}\nsynth -top top\nstat\n")
         return self._run(["yosys", "-s", str(script)])
@@ -197,7 +232,6 @@ Geef alleen de verbeterde Verilog-code."""
         return self._run(["iverilog", "-o", "sim.out"] + files)
 
     def formal_check(self, verilog_file: str) -> str:
-        """Probeer SymbiYosys als beschikbaar."""
         if not shutil.which("sby"):
             return "SymbiYosys (sby) niet gevonden. Installeer OSS CAD Suite."
         sby = self.work_dir / "formal.sby"
@@ -205,7 +239,7 @@ Geef alleen de verbeterde Verilog-code."""
 bmc
 [options]
 bmc: mode bmc
-bmc: depth 10
+bmc: depth 12
 [engines]
 smtbmc
 [script]
@@ -214,10 +248,9 @@ prep -top top
 [files]
 {verilog_file}
 """)
-        return self._run(["sby", "-f", str(sby)], timeout=120)
+        return self._run(["sby", "-f", str(sby)], timeout=180)
 
     def generate_openlane_config(self, design_name: str = "top", clock_period: int = 10) -> str:
-        """Genereer een basis OpenLane config.json."""
         config = {
             "DESIGN_NAME": design_name,
             "VERILOG_FILES": [f"{design_name}.v"],
@@ -228,22 +261,22 @@ prep -top top
         }
         path = self.work_dir / "config.json"
         path.write_text(json.dumps(config, indent=2), encoding="utf-8")
-        return f"OpenLane config naar {path}\n\n{json.dumps(config, indent=2)}"
+        return f"OpenLane/LibreLane config naar {path}\n\n{json.dumps(config, indent=2)}"
 
     def openlane_status(self) -> str:
-        if shutil.which("openlane") or shutil.which("flow.tcl"):
-            return "OpenLane gevonden."
+        if shutil.which("librelane") or shutil.which("openlane") or shutil.which("flow.tcl"):
+            return "LibreLane/OpenLane gevonden."
         if shutil.which("docker"):
-            return "Docker gevonden — OpenLane kan via Docker."
-        return "OpenLane niet gevonden."
+            return "Docker gevonden — LibreLane/OpenLane kan via Docker."
+        return "LibreLane/OpenLane niet gevonden."
 
     def openlane_flow(self, design_name: str = "top") -> str:
         status = self.openlane_status()
         if "gevonden" not in status.lower() and "docker" not in status.lower():
             return status
-        # Prefer dockerized if available
         if shutil.which("docker"):
-            return self._run(["docker", "run", "--rm", "-v", f"{self.work_dir}:/work", "efabless/openlane", "flow.tcl", "-design", design_name], timeout=600)
+            # Prefer LibreLane if available, else OpenLane
+            return self._run(["docker", "run", "--rm", "-v", f"{self.work_dir}:/work", "librelane/librelane", "classic", "--pdk", "sky130A", design_name], timeout=900)
         return self._run(["openlane", design_name], timeout=600)
 
     def example_flow(self, description: str) -> str:
