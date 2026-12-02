@@ -1,0 +1,4 @@
+{
+  "model": "qwen3.5:4b",
+  "verifier_model": "qwen3.5:4b"
+}
