@@ -1,0 +1,11 @@
+SkyWater sky130 PDK - basis guidelines
+
+- Open-source 130nm process design kit
+- Gebruik met OpenLane / OpenROAD voor RTL-to-GDS
+- Design rules: minimale metal width, via rules, antenna rules
+- Timing: typische stdcell delays beschikbaar in Liberty files
+- Power: multi-VT libraries beschikbaar
+- Aanbevolen: start met kleine designs, verifieer met LVS/DRC via Magic of KLayout
+- Fabricage via TinyTapeout of vergelijkbare open shuttle services
+
+Verificatie is essentieel: nooit blind vertrouwen op gegenereerde RTL.
