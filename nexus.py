@@ -63,7 +63,7 @@ class Nexus:
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=384, distance=Distance.COSINE),
             )
-        logger.info("Nexus geïnitialiseerd (met advanced ChipTools)")
+        logger.info("Nexus geïnitialiseerd (met production-grade ChipTools)")
 
     def _register_builtin_tools(self) -> None:
         self.register_tool("calculator", self._tool_calculator)
@@ -82,6 +82,7 @@ class Nexus:
         self.register_tool("generate_verilog_multi", self._tool_generate_verilog_multi)
         self.register_tool("generate_testbench", self._tool_generate_testbench)
         self.register_tool("full_verification_flow", self._tool_full_verification_flow)
+        self.register_tool("generate_formal_properties", self._tool_generate_formal_properties)
         self.register_tool("yosys_synth", self._tool_yosys_synth)
         self.register_tool("iverilog_sim", self._tool_iverilog_sim)
         self.register_tool("formal_check", self._tool_formal_check)
@@ -193,6 +194,9 @@ class Nexus:
 
     def _tool_full_verification_flow(self, description: str) -> str:
         return self.chip.full_verification_flow(description)
+
+    def _tool_generate_formal_properties(self, description: str) -> str:
+        return self.chip.generate_formal_properties(description)
 
     def _tool_yosys_synth(self, verilog_file: str) -> str:
         return self.chip.yosys_synth(verilog_file)
@@ -327,7 +331,7 @@ Vraag: {prompt}
 
 
 if __name__ == "__main__":
-    print("Nexus-AI met advanced chip tools. Typ 'exit' om te stoppen.\n")
+    print("Nexus-AI met production-grade chip tools. Typ 'exit' om te stoppen.\n")
     nexus = Nexus()
     while True:
         try:
