@@ -1,42 +1,65 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **open-source chip-design tools** (inclusief multi-agent Verilog).
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **production-grade open-source chip-design tools**.
 
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
 - Ingebouwde tools: calculator, bestanden, systeeminfo, TTS, image, ComfyUI
-- **Chip-design tools**
-  - LLM-gestuurde Verilog-generatie
-  - **Multi-agent Verilog** (Writer + Reviewer)
+- **Chip-design tools (hoogste open-source niveau)**
+  - Advanced multi-agent Verilog (Planner → Writer → Reviewer, geïnspireerd door VerilogCoder / PromptV / HaVen)
+  - Automatische testbench-generatie + self-checking
+  - Volledige verification loop (RTL → TB → sim → critique → auto-fix)
+  - Formal properties + SymbiYosys check
   - Yosys-synthese
   - Icarus Verilog-simulatie
-  - OpenLane-flow wrapper
+  - LibreLane / OpenLane config + flow wrapper (sky130)
 - Autonome modus
 - Kennis-ingestie
 
 ## Installatie
-Zie eerdere instructies. Extra: Yosys, Icarus, optioneel OpenLane.
+```bash
+git clone https://github.com/MMM999666/Nexus-AI.git
+cd Nexus-AI
+pip install -r requirements.txt
+```
 
-## Gebruik multi-agent
+Extra voor chip-tools (aanbevolen):
+- [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases) (yosys, iverilog, sby, etc.)
+- Docker (voor LibreLane/OpenLane)
+- Ollama met een sterk model (qwen3.5, llama3.2, of beter)
+
+## Gebruik
 ```bash
 python nexus.py
 ```
 
-Probeer:
+### Chip design voorbeelden
 ```
-TOOL: generate_verilog_multi(4-bit up/down counter met enable, synchronous reset en overflow)
-```
-
-Of:
-```
-auto Genereer een 8-bit adder met multi-agent en synthesiseer hem
+TOOL: full_verification_flow(4-bit up/down counter met enable, synchronous reset en overflow detectie)
 ```
 
-## Chip design
+```
+TOOL: generate_verilog_multi(8-bit adder met carry)
+TOOL: generate_formal_properties(8-bit adder met carry)
+TOOL: yosys_synth(top.v)
+```
+
+```
+auto Genereer een simple ALU, verifieer volledig en maak OpenLane config
+```
+
+## Chip design tools
 - `generate_verilog` — enkelvoudige generatie
-- `generate_verilog_multi` — Writer schrijft, Reviewer controleert en verbetert (meerdere rondes)
-- Daarna `yosys_synth` of `iverilog_sim`
+- `generate_verilog_multi` — advanced multi-agent (Planner/Writer/Reviewer)
+- `generate_testbench` — self-checking testbench
+- `full_verification_flow` — complete loop met auto-fix
+- `generate_formal_properties` — formal assertions
+- `formal_check` — SymbiYosys
+- `yosys_synth` / `iverilog_sim`
+- `generate_openlane_config` / `openlane_flow` (LibreLane preferred)
 
-**Beperkingen**: Geen volledige autonome productie-GDSII. Verifieer altijd de RTL.
+**Beperkingen**: Geen volledige autonome productie-GDSII zonder externe foundry. Altijd menselijke review van gegenereerde RTL. Fysieke productie via TinyTapeout of vergelijkbare open shuttles. Gebruik de hoogste kwaliteit verificatie.
+
+Gebaseerd op best practices uit VerilogCoder, HaVen, PromptV, RTLLM, SymbiYosys en LibreLane.
