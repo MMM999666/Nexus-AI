@@ -1,6 +1,6 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring** en **auto-improve**. Draait volledig lokaal via Ollama + Qdrant.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve** en **autonome modus**. Draait volledig lokaal via Ollama + Qdrant.
 
 ## Functies
 - Lokale LLM (Ollama)
@@ -9,7 +9,9 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
 - Ingebouwde tools: calculator, bestanden, systeeminfo, TTS, image, ComfyUI
 - **Zelf-monitoring**: logging, health check, performance review
 - **Auto-improve**: analyseert problemen en stelt verbeteringen voor
-- ComfyUI-integratie voor image én video-workflows (Wan, AnimateDiff, etc.)
+- **Autonome modus**: maakt een plan en voert stappen zelfstandig uit
+- Kennis-ingestie (tekstbestanden uit `knowledge/` map)
+- ComfyUI-integratie voor image én video-workflows
 - Eigen tools registreren
 - Multi-turn gesprek
 - Export naar Markdown (Obsidian)
@@ -36,7 +38,8 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
    - Installeer ComfyUI en start het (poort 8188)
    - Download modellen (FLUX, Wan, etc.)
    - Optioneel: plaats workflow JSON's in de `workflows/` map
-6. Start:
+6. (Optioneel) Kennis: plaats `.txt` bestanden in de map `knowledge/`
+7. Start:
    ```bash
    python nexus.py
    ```
@@ -47,21 +50,24 @@ from nexus import Nexus
 
 nexus = Nexus()
 print(nexus.generate("Wat is 15 * 23?"))
-print(nexus.generate("TOOL: tts(Hallo wereld)"))
-print(nexus.generate("TOOL: comfy_generate(cyberpunk stad)"))
+print(nexus.autonomous_run("Maak een plan om een lokale AI-assistent te verbeteren"))
 print(nexus.auto_improve())
 ```
 
 ### CLI extra commando's
-- `health` — controleert Ollama, ComfyUI, geheugen
+- `health` — controleert Ollama en ComfyUI
 - `review` — toont succes/fouten statistieken
 - `improve` — auto-improve suggesties
+- `auto <doel>` — start autonome modus
 
-## ComfyUI / Video
-- Start ComfyUI op `http://127.0.0.1:8188`
-- Plaats eigen workflow JSON's in `./workflows/` (bijv. `video.json`)
-- Gebruik: `TOOL: comfy_generate(prompt | video)` of pas de tool aan
-- Alles blijft 100% lokaal
+## Belangrijk over “alles weten”
+Nexus is een **lokale agent**. Het kan:
+- Jouw eigen kennisbestanden laden (`knowledge/` map)
+- Tools gebruiken
+- Zichzelf controleren en verbeteren
+- Autonoom plannen en stappen uitvoeren
+
+Het kan **niet** magisch alle kennis van de mensheid hebben. Hoe meer goede lokale modellen, workflows en kennisbestanden je toevoegt, hoe sterker het wordt.
 
 ## Logging
 Alles wordt gelogd in `nexus.log`.
