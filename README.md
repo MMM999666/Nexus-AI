@@ -1,15 +1,15 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image- en video-generatie. Draait volledig lokaal via Ollama + Qdrant.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring** en **auto-improve**. Draait volledig lokaal via Ollama + Qdrant.
 
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
-- Ingebouwde tools: calculator, bestanden, systeeminfo
-- **TTS** via Piper
-- **Image-generatie** via Automatic1111 of ComfyUI
-- **ComfyUI-integratie** voor image én video-workflows (Wan, AnimateDiff, etc.)
+- Ingebouwde tools: calculator, bestanden, systeeminfo, TTS, image, ComfyUI
+- **Zelf-monitoring**: logging, health check, performance review
+- **Auto-improve**: analyseert problemen en stelt verbeteringen voor
+- ComfyUI-integratie voor image én video-workflows (Wan, AnimateDiff, etc.)
 - Eigen tools registreren
 - Multi-turn gesprek
 - Export naar Markdown (Obsidian)
@@ -33,8 +33,9 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image- en vid
    python -m piper.download_voices en_US-lessac-medium
    ```
 5. (Optioneel) ComfyUI:
-   - Installeer ComfyUI en start het (standaard poort 8188)
-   - Download de gewenste modellen (FLUX, Wan, etc.)
+   - Installeer ComfyUI en start het (poort 8188)
+   - Download modellen (FLUX, Wan, etc.)
+   - Optioneel: plaats workflow JSON's in de `workflows/` map
 6. Start:
    ```bash
    python nexus.py
@@ -47,12 +48,20 @@ from nexus import Nexus
 nexus = Nexus()
 print(nexus.generate("Wat is 15 * 23?"))
 print(nexus.generate("TOOL: tts(Hallo wereld)"))
-print(nexus.generate("TOOL: generate_image(cyberpunk kat)"))
-print(nexus.generate("TOOL: comfy_generate(een cyberpunk stad bij nacht)"))
+print(nexus.generate("TOOL: comfy_generate(cyberpunk stad)"))
+print(nexus.auto_improve())
 ```
+
+### CLI extra commando's
+- `health` — controleert Ollama, ComfyUI, geheugen
+- `review` — toont succes/fouten statistieken
+- `improve` — auto-improve suggesties
 
 ## ComfyUI / Video
 - Start ComfyUI op `http://127.0.0.1:8188`
-- De tool `comfy_generate` queue't een basale image-workflow
-- Voor video (Wan, AnimateDiff, etc.): laad je eigen workflow JSON in ComfyUI en pas de tool aan, of gebruik de ComfyUI interface direct
+- Plaats eigen workflow JSON's in `./workflows/` (bijv. `video.json`)
+- Gebruik: `TOOL: comfy_generate(prompt | video)` of pas de tool aan
 - Alles blijft 100% lokaal
+
+## Logging
+Alles wordt gelogd in `nexus.log`.
