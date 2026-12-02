@@ -1,4 +1,6 @@
 {
   "model": "qwen3.5:4b",
-  "verifier_model": "qwen3.5:4b"
+  "verifier_model": "qwen3.5:4b",
+  "image_api_url": "http://127.0.0.1:7860/sdapi/v1/txt2img",
+  "comfy_url": "http://127.0.0.1:8188"
 }
