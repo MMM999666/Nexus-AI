@@ -16,7 +16,7 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
   - Icarus Verilog-simulatie
   - LibreLane / OpenLane config + flow wrapper (sky130)
 - Autonome modus
-- Kennis-ingestie
+- Kennis-ingestie (inclusief Verilog syntax & testbench guides)
 
 ## Installatie
 ```bash
@@ -59,6 +59,13 @@ auto Genereer een simple ALU, verifieer volledig en maak OpenLane config
 - `formal_check` — SymbiYosys
 - `yosys_synth` / `iverilog_sim`
 - `generate_openlane_config` / `openlane_flow` (LibreLane preferred)
+
+## Kennisbestanden
+- `knowledge/sky130_guidelines.txt` — sky130 PDK notes
+- `knowledge/verilog_syntax.txt` — praktische Verilog syntax handleiding
+- `knowledge/verilog_testbench.txt` — testbench opzetten
+
+Laad ze in met: `TOOL: ingest_knowledge`
 
 **Beperkingen**: Geen volledige autonome productie-GDSII zonder externe foundry. Altijd menselijke review van gegenereerde RTL. Fysieke productie via TinyTapeout of vergelijkbare open shuttles. Gebruik de hoogste kwaliteit verificatie.
 
