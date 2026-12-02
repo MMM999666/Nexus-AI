@@ -1,19 +1,20 @@
 """Open-source chip design tools for Nexus-AI.
-Wrappers for Yosys, Icarus Verilog and simple Verilog generation.
+Wrappers for Yosys, Icarus Verilog, OpenLane and LLM-driven Verilog generation.
 Requires tools to be installed on the host system.
 """
 import subprocess
 import shutil
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Callable
 
 
 class ChipTools:
-    def __init__(self, work_dir: str = "./chip_work"):
+    def __init__(self, work_dir: str = "./chip_work", llm_call: Optional[Callable] = None):
         self.work_dir = Path(work_dir)
         self.work_dir.mkdir(exist_ok=True)
+        self.llm_call = llm_call
 
-    def _run(self, cmd: list, timeout: int = 120) -> str:
+    def _run(self, cmd: list, timeout: int = 300) -> str:
         try:
             result = subprocess.run(
                 cmd,
@@ -32,9 +33,33 @@ class ChipTools:
             return f"Fout: {e}"
 
     def generate_verilog(self, description: str, module_name: str = "top") -> str:
-        """Laat de LLM (via Nexus) later invullen; hier alleen een skeleton."""
+        """Genereer echte Verilog met LLM als beschikbaar, anders skeleton."""
         path = self.work_dir / f"{module_name}.v"
-        skeleton = f"""// Gegenereerd door Nexus ChipTools
+
+        if self.llm_call:
+            prompt = f"""Schrijf complete, synthetiseerbare Verilog-code voor de volgende beschrijving.
+Module naam: {module_name}
+Beschrijving: {description}
+
+Eisen:
+- Alleen geldige Verilog (geen SystemVerilog tenzij nodig)
+- Inclusief clock en reset als dat logisch is
+- Duidelijke comments
+- Geen placeholders of TODO
+- Zorg dat het syntheseerbaar is met Yosys
+
+Geef alleen de Verilog-code, niets anders."""
+            code = self.llm_call(prompt)
+            # Extract code if wrapped in markdown
+            if "```" in code:
+                parts = code.split("```")
+                code = parts[1] if len(parts) > 1 else code
+                if code.startswith("verilog") or code.startswith("v"):
+                    code = "\n".join(code.splitlines()[1:])
+            path.write_text(code.strip(), encoding="utf-8")
+            return f"LLM-gegenereerde Verilog geschreven naar {path}\n\n--- Code ---\n{code[:1500]}"
+        else:
+            skeleton = f"""// Gegenereerd door Nexus ChipTools (geen LLM)
 // Beschrijving: {description}
 module {module_name}(
     input clk,
@@ -46,8 +71,8 @@ module {module_name}(
 
 endmodule
 """
-        path.write_text(skeleton, encoding="utf-8")
-        return f"Skeleton geschreven naar {path}"
+            path.write_text(skeleton, encoding="utf-8")
+            return f"Skeleton geschreven naar {path} (geen LLM beschikbaar)"
 
     def yosys_synth(self, verilog_file: str) -> str:
         """Synthese met Yosys (als geïnstalleerd)."""
@@ -66,14 +91,32 @@ endmodule
             files.append(tb_file)
         return self._run(["iverilog", "-o", "sim.out"] + files)
 
-    def openroad_status(self) -> str:
-        """Check of OpenROAD beschikbaar is."""
-        if shutil.which("openroad"):
-            return "OpenROAD gevonden. Gebruik voor RTL-to-GDS (zie OpenLane)."
-        return "OpenROAD niet gevonden. Installeer via OpenLane of OpenROAD docs."
+    def openlane_status(self) -> str:
+        """Check OpenLane / OpenROAD."""
+        if shutil.which("openlane") or shutil.which("flow.tcl"):
+            return "OpenLane gevonden."
+        if shutil.which("docker"):
+            return "Docker gevonden. OpenLane kan via Docker draaien (zie docs)."
+        return "OpenLane/OpenROAD niet gevonden. Installeer OpenLane of gebruik Docker."
+
+    def openlane_flow(self, design_name: str = "top", config_file: Optional[str] = None) -> str:
+        """Probeer een OpenLane-flow te starten (vereist installatie)."""
+        if shutil.which("openlane"):
+            cmd = ["openlane", design_name]
+            if config_file:
+                cmd.extend(["--config", config_file])
+            return self._run(cmd, timeout=600)
+        return (
+            "OpenLane niet direct beschikbaar.\n"
+            "Typische installatie:\n"
+            "1. Clone OpenLane\n"
+            "2. Gebruik Docker: make mount\n"
+            "3. Of volg https://openlane.readthedocs.io\n"
+            "Status: " + self.openlane_status()
+        )
 
     def example_flow(self, description: str) -> str:
-        """Eenvoudige voorbeeldflow: skeleton + synthese-check."""
+        """Voorbeeldflow: LLM Verilog + synthese."""
         gen = self.generate_verilog(description)
         synth = self.yosys_synth("top.v")
         return f"{gen}\n\n--- Synthese ---\n{synth}"
