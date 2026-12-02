@@ -1,6 +1,8 @@
 import uuid
 import json
 import requests
+import os
+import math
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Callable
 from qdrant_client import QdrantClient
@@ -25,6 +27,9 @@ class Nexus:
         self.memory_export_dir = Path("./memory_export")
         self.memory_export_dir.mkdir(exist_ok=True)
         self.tools: Dict[str, Callable] = {}
+        self.history: List[Dict[str, str]] = []
+
+        self._register_builtin_tools()
 
         if config_path and Path(config_path).exists():
             self._load_config(config_path)
@@ -34,6 +39,46 @@ class Nexus:
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=384, distance=Distance.COSINE),
             )
+
+    def _register_builtin_tools(self) -> None:
+        self.register_tool("calculator", self._tool_calculator)
+        self.register_tool("read_file", self._tool_read_file)
+        self.register_tool("write_file", self._tool_write_file)
+        self.register_tool("list_dir", self._tool_list_dir)
+        self.register_tool("system_info", self._tool_system_info)
+
+    def _tool_calculator(self, expression: str) -> str:
+        try:
+            # Veilige evaluatie
+            allowed = {"__builtins__": {}, "math": math, "abs": abs, "round": round}
+            result = eval(expression, allowed)
+            return str(result)
+        except Exception as e:
+            return f"Rekenfout: {e}"
+
+    def _tool_read_file(self, path: str) -> str:
+        try:
+            return Path(path).read_text(encoding="utf-8")[:8000]
+        except Exception as e:
+            return f"Leesfout: {e}"
+
+    def _tool_write_file(self, path: str, content: str) -> str:
+        try:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Path(path).write_text(content, encoding="utf-8")
+            return f"Geschreven naar {path}"
+        except Exception as e:
+            return f"Schrijffout: {e}"
+
+    def _tool_list_dir(self, path: str = ".") -> str:
+        try:
+            items = list(Path(path).iterdir())
+            return "\n".join(str(i) for i in items[:50])
+        except Exception as e:
+            return f"Fout: {e}"
+
+    def _tool_system_info(self) -> str:
+        return f"Model: {self.model}\nWerkmap: {os.getcwd()}\nTools: {list(self.tools.keys())}"
 
     def _load_config(self, config_path: str) -> None:
         try:
@@ -45,7 +90,6 @@ class Nexus:
             print(f"Config laden mislukt: {e}")
 
     def register_tool(self, name: str, func: Callable) -> None:
-        """Registreer een lokale tool die het model kan aanroepen."""
         self.tools[name] = func
 
     def _embed(self, text: str) -> List[float]:
@@ -61,8 +105,7 @@ class Nexus:
         try:
             response = requests.post(self.ollama_url, json=payload, timeout=180)
             response.raise_for_status()
-            data = response.json()
-            return data.get("response", "").strip()
+            return response.json().get("response", "").strip()
         except requests.exceptions.ConnectionError:
             return "[Fout: Ollama draait niet. Start Ollama eerst.]"
         except Exception as e:
@@ -74,11 +117,7 @@ class Nexus:
             point = PointStruct(
                 id=str(uuid.uuid4()),
                 vector=vector,
-                payload={
-                    "prompt": prompt,
-                    "verbeterd": verbeterd,
-                    "score": float(score),
-                },
+                payload={"prompt": prompt, "verbeterd": verbeterd, "score": float(score)},
             )
             self.client.upsert(collection_name=self.collection_name, points=[point])
         except Exception as e:
@@ -106,63 +145,77 @@ class Nexus:
                 lines.append(f"## {payload.get('prompt', 'Onbekende vraag')}\n")
                 lines.append(f"{payload.get('verbeterd', '')}\n")
                 lines.append(f"*Score: {payload.get('score', 'n/a')}*\n---\n")
-
             path = self.memory_export_dir / filename
             path.write_text("\n".join(lines), encoding="utf-8")
             return str(path)
         except Exception as e:
             return f"Export mislukt: {e}"
 
-    def generate(self, prompt: str, max_iterations: int = 2) -> str:
+    def generate(self, prompt: str, max_iterations: int = 2, use_tools: bool = True) -> str:
         memories = self.search_memory(prompt)
         context = "\n---\n".join(
-            f"Eerder: {m.get('prompt','')}\nAntwoord: {m.get('verbeterd','')}"
-            for m in memories
+            f"Eerder: {m.get('prompt','')}\nAntwoord: {m.get('verbeterd','')}" for m in memories
         ) or "Geen relevante herinneringen."
 
-        eerste_prompt = f"""Gebruik onderstaande context alleen als die relevant is.
+        tool_info = ""
+        if use_tools and self.tools:
+            tool_info = "\n\nBeschikbare tools: " + ", ".join(self.tools.keys())
+            tool_info += "\nGebruik tools door te antwoorden met: TOOL: naam(argumenten)"
 
-Context:
+        full_prompt = f"""Je bent Nexus, een lokale AI-assistent.
+
+Context uit geheugen:
 {context}
+{tool_info}
 
 Vraag: {prompt}
 
-Geef een duidelijk en nauwkeurig antwoord:"""
-        antwoord = self._call_llm(eerste_prompt)
+Antwoord duidelijk en nauwkeurig:"""
 
+        antwoord = self._call_llm(full_prompt)
+
+        # Eenvoudige tool-detectie
+        if use_tools and antwoord.startswith("TOOL:"):
+            try:
+                tool_call = antwoord[5:].strip()
+                if "(" in tool_call:
+                    name, args = tool_call.split("(", 1)
+                    name = name.strip()
+                    args = args.rstrip(")")
+                    if name in self.tools:
+                        result = self.tools[name](args) if args else self.tools[name]()
+                        antwoord = f"Tool resultaat ({name}): {result}\n\nVervolg: {self._call_llm(f'Gebruik dit resultaat om te antwoorden: {result}\n\nVraag: {prompt}')}"
+            except Exception as e:
+                antwoord += f"\n[Tool-fout: {e}]"
+
+        # Verificatie
         for _ in range(max_iterations):
             if antwoord.startswith("["):
                 break
-
-            verify_prompt = f"""Controleer dit antwoord kritisch.
-Is het correct, compleet en zonder fouten?
-Antwoord alleen met: GOED of FOUT: <reden>
-
-Antwoord:
-{antwoord}"""
+            verify_prompt = f"Controleer dit antwoord. Antwoord alleen met GOED of FOUT: <reden>\n\n{antwoord}"
             verificatie = self._call_llm(verify_prompt, model=self.verifier_model)
-
             if verificatie.upper().startswith("GOED"):
                 break
+            antwoord = self._call_llm(f"Verbeter:\n{antwoord}\n\nKritiek: {verificatie}\n\nVerbeterd:")
 
-            improve_prompt = f"""Verbeter het antwoord op basis van de verificatie.
-
-Vraag: {prompt}
-Huidig antwoord: {antwoord}
-Verificatie: {verificatie}
-
-Verbeterd antwoord:"""
-            antwoord = self._call_llm(improve_prompt)
-
-        self.add_memory(prompt, antwoord, score=0.9)
+        self.add_memory(prompt, antwoord)
+        self.history.append({"role": "user", "content": prompt})
+        self.history.append({"role": "assistant", "content": antwoord})
         return antwoord
 
 
 if __name__ == "__main__":
+    print("Nexus-AI gestart. Typ 'exit' om te stoppen.\n")
     nexus = Nexus()
-
-    print("=== Test ===")
-    print(nexus.generate("Hoe maak ik een sterk wachtwoord?"))
-    print()
-    print("=== Export ===")
-    print(nexus.export_memory_to_markdown())
+    while True:
+        try:
+            user = input("Jij: ").strip()
+            if user.lower() in ("exit", "quit", "stop"):
+                break
+            if not user:
+                continue
+            print("Nexus:", nexus.generate(user))
+            print()
+        except KeyboardInterrupt:
+            break
+    print("\nTot ziens.")
