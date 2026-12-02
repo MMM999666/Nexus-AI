@@ -1,59 +1,51 @@
 # Nexus-AI
 
-Zelfverbeterend AI-systeem met RAG, vector database (Qdrant), verificatie-loop en lokale LLM via Ollama.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn en export. Draait volledig lokaal via Ollama + Qdrant.
 
 ## Functies
-- Lokale LLM (Ollama) – volledig onafhankelijk
-- RAG met vectorgeheugen
-- Verificatie-loop (zelfkritiek + correctie)
-- Multi-model support (hoofdmodel + verifier)
-- Export naar Markdown (Obsidian-vriendelijk)
-- Persistent geheugen
+- Lokale LLM (Ollama)
+- RAG + persistent vectorgeheugen
+- Verificatie- en correctieloop
+- Ingebouwde tools: calculator, bestanden lezen/schrijven, map listing, systeeminfo
+- Eigen tools registreren
+- Multi-turn gesprek
+- Export naar Markdown (Obsidian)
+- Interactieve CLI
 
 ## Installatie
 
-### 1. Ollama installeren
-Download en installeer Ollama:  
-https://ollama.com
+1. Installeer Ollama: https://ollama.com
+2. `ollama pull qwen3.5:4b`
+3. Clone de repo en installeer:
+   ```bash
+   git clone https://github.com/MMM999666/Nexus-AI.git
+   cd Nexus-AI
+   python -m venv venv
+   source venv/bin/activate  # of venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+4. Start:
+   ```bash
+   python nexus.py
+   ```
 
-Download het model:
-```bash
-ollama pull qwen3.5:4b
-```
-
-### 2. Repository clonen
-```bash
-git clone https://github.com/MMM999666/Nexus-AI.git
-cd Nexus-AI
-```
-
-### 3. Python-omgeving
-```bash
-python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-### 4. Starten
-```bash
-python nexus.py
-```
-
-## Gebruik
+## Gebruik als library
 ```python
 from nexus import Nexus
 
 nexus = Nexus()
-# of met config:
-# nexus = Nexus(config_path="config.json")
-
-antwoord = nexus.generate("Hoe maak ik een sterk wachtwoord?")
-print(antwoord)
-
-# Export geheugen naar Markdown
-path = nexus.export_memory_to_markdown()
-print(path)
+print(nexus.generate("Wat is 15 * 23?"))  # gebruikt calculator-tool
+print(nexus.export_memory_to_markdown())
 ```
 
-## Config (optioneel)
-Kopieer `config.example.json` naar `config.json` en pas aan.
+## Eigen tool toevoegen
+```python
+def mijn_tool(arg: str) -> str:
+    return f"Resultaat: {arg}"
+
+nexus.register_tool("mijn_tool", mijn_tool)
+```
+
+## Beperkingen
+- Afbeeldingen, video en spraak vereisen extra engines (ComfyUI, TTS, etc.)
+- Geen cloud-afhankelijkheden
