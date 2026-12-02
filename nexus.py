@@ -4,6 +4,7 @@ import requests
 import os
 import math
 import subprocess
+import base64
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Callable
 from qdrant_client import QdrantClient
@@ -19,6 +20,7 @@ class Nexus:
         verifier_model: Optional[str] = None,
         config_path: Optional[str] = None,
         image_api_url: str = "http://127.0.0.1:7860/sdapi/v1/txt2img",
+        comfy_url: str = "http://127.0.0.1:8188",
     ):
         self.client = QdrantClient(path=path)
         self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
@@ -27,6 +29,7 @@ class Nexus:
         self.verifier_model = verifier_model or model
         self.ollama_url = "http://localhost:11434/api/generate"
         self.image_api_url = image_api_url
+        self.comfy_url = comfy_url.rstrip("/")
         self.memory_export_dir = Path("./memory_export")
         self.output_dir = Path("./outputs")
         self.memory_export_dir.mkdir(exist_ok=True)
@@ -53,6 +56,7 @@ class Nexus:
         self.register_tool("system_info", self._tool_system_info)
         self.register_tool("tts", self._tool_tts)
         self.register_tool("generate_image", self._tool_generate_image)
+        self.register_tool("comfy_generate", self._tool_comfy_generate)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
@@ -87,7 +91,6 @@ class Nexus:
         return f"Model: {self.model}\nWerkmap: {os.getcwd()}\nTools: {list(self.tools.keys())}"
 
     def _tool_tts(self, text: str, voice: str = "en_US-lessac-medium") -> str:
-        """Lokale TTS via Piper (moet geïnstalleerd zijn)."""
         try:
             out_file = self.output_dir / f"tts_{uuid.uuid4().hex[:8]}.wav"
             cmd = ["python", "-m", "piper", "-m", voice, "-f", str(out_file), "--", text]
@@ -101,29 +104,77 @@ class Nexus:
             return f"TTS-fout: {e}"
 
     def _tool_generate_image(self, prompt: str) -> str:
-        """Image-generatie via lokale Automatic1111/ComfyUI API."""
         try:
-            payload = {
-                "prompt": prompt,
-                "steps": 20,
-                "width": 512,
-                "height": 512,
-            }
+            payload = {"prompt": prompt, "steps": 20, "width": 512, "height": 512}
             response = requests.post(self.image_api_url, json=payload, timeout=120)
             if response.status_code == 200:
-                # Automatic1111 geeft base64 terug
                 data = response.json()
                 if "images" in data and data["images"]:
-                    import base64
                     img_data = base64.b64decode(data["images"][0])
                     out_file = self.output_dir / f"img_{uuid.uuid4().hex[:8]}.png"
                     out_file.write_bytes(img_data)
                     return f"Afbeelding opgeslagen: {out_file}"
-            return f"Image API fout: {response.status_code} - {response.text[:200]}"
+            return f"Image API fout: {response.status_code}"
         except requests.exceptions.ConnectionError:
-            return "Image API niet bereikbaar. Start Automatic1111 of ComfyUI op poort 7860."
+            return "Image API niet bereikbaar (poort 7860)."
         except Exception as e:
             return f"Image-fout: {e}"
+
+    def _tool_comfy_generate(self, prompt: str, workflow_type: str = "image") -> str:
+        """Genereer image of video via ComfyUI API (poort 8188)."""
+        try:
+            # Eenvoudige prompt queue (werkt met standaard ComfyUI API)
+            payload = {
+                "prompt": {
+                    "3": {
+                        "inputs": {"text": prompt, "clip": ["4", 1]},
+                        "class_type": "CLIPTextEncode"
+                    },
+                    "4": {
+                        "inputs": {"ckpt_name": "v1-5-pruned-emaonly.safetensors"},
+                        "class_type": "CheckpointLoaderSimple"
+                    },
+                    "5": {
+                        "inputs": {"width": 512, "height": 512, "batch_size": 1},
+                        "class_type": "EmptyLatentImage"
+                    },
+                    "6": {
+                        "inputs": {
+                            "seed": 42,
+                            "steps": 20,
+                            "cfg": 8,
+                            "sampler_name": "euler",
+                            "scheduler": "normal",
+                            "denoise": 1,
+                            "model": ["4", 0],
+                            "positive": ["3", 0],
+                            "negative": ["3", 0],
+                            "latent_image": ["5", 0]
+                        },
+                        "class_type": "KSampler"
+                    },
+                    "7": {
+                        "inputs": {"samples": ["6", 0], "vae": ["4", 2]},
+                        "class_type": "VAEDecode"
+                    },
+                    "8": {
+                        "inputs": {"filename_prefix": "nexus", "images": ["7", 0]},
+                        "class_type": "SaveImage"
+                    }
+                }
+            }
+            if workflow_type == "video":
+                return "Video-workflow vereist een specifiek ComfyUI workflow JSON. Zie README."
+
+            response = requests.post(f"{self.comfy_url}/prompt", json=payload, timeout=30)
+            if response.status_code == 200:
+                prompt_id = response.json().get("prompt_id")
+                return f"ComfyUI taak gestart (ID: {prompt_id}). Check output map van ComfyUI."
+            return f"ComfyUI fout: {response.status_code} - {response.text[:200]}"
+        except requests.exceptions.ConnectionError:
+            return "ComfyUI niet bereikbaar op poort 8188. Start ComfyUI eerst."
+        except Exception as e:
+            return f"ComfyUI-fout: {e}"
 
     def _load_config(self, config_path: str) -> None:
         try:
@@ -132,6 +183,7 @@ class Nexus:
             self.model = cfg.get("model", self.model)
             self.verifier_model = cfg.get("verifier_model", self.verifier_model)
             self.image_api_url = cfg.get("image_api_url", self.image_api_url)
+            self.comfy_url = cfg.get("comfy_url", self.comfy_url)
         except Exception as e:
             print(f"Config laden mislukt: {e}")
 
