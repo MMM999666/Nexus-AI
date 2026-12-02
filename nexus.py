@@ -14,14 +14,10 @@ from qdrant_client.models import Distance, VectorParams, PointStruct
 from sentence_transformers import SentenceTransformer
 
 
-# Logging setup
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
-    handlers=[
-        logging.FileHandler("nexus.log"),
-        logging.StreamHandler()
-    ]
+    handlers=[logging.FileHandler("nexus.log"), logging.StreamHandler()]
 )
 logger = logging.getLogger("Nexus")
 
@@ -47,9 +43,9 @@ class Nexus:
         self.memory_export_dir = Path("./memory_export")
         self.output_dir = Path("./outputs")
         self.workflows_dir = Path("./workflows")
-        self.memory_export_dir.mkdir(exist_ok=True)
-        self.output_dir.mkdir(exist_ok=True)
-        self.workflows_dir.mkdir(exist_ok=True)
+        self.knowledge_dir = Path("./knowledge")
+        for d in [self.memory_export_dir, self.output_dir, self.workflows_dir, self.knowledge_dir]:
+            d.mkdir(exist_ok=True)
         self.tools: Dict[str, Callable] = {}
         self.history: List[Dict[str, str]] = []
         self.error_count = 0
@@ -78,12 +74,12 @@ class Nexus:
         self.register_tool("comfy_generate", self._tool_comfy_generate)
         self.register_tool("health_check", self._tool_health_check)
         self.register_tool("review_performance", self._tool_review_performance)
+        self.register_tool("ingest_knowledge", self._tool_ingest_knowledge)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
             allowed = {"__builtins__": {}, "math": math, "abs": abs, "round": round}
-            result = eval(expression, allowed)
-            return str(result)
+            return str(eval(expression, allowed))
         except Exception as e:
             return f"Rekenfout: {e}"
 
@@ -103,15 +99,13 @@ class Nexus:
 
     def _tool_list_dir(self, path: str = ".") -> str:
         try:
-            items = list(Path(path).iterdir())
-            return "\n".join(str(i) for i in items[:50])
+            return "\n".join(str(i) for i in Path(path).iterdir()[:50])
         except Exception as e:
             return f"Fout: {e}"
 
     def _tool_system_info(self) -> str:
         return (
-            f"Model: {self.model}\n"
-            f"Werkmap: {os.getcwd()}\n"
+            f"Model: {self.model}\nWerkmap: {os.getcwd()}\n"
             f"Tools: {list(self.tools.keys())}\n"
             f"Success: {self.success_count} | Errors: {self.error_count}"
         )
@@ -119,11 +113,11 @@ class Nexus:
     def _tool_tts(self, text: str, voice: str = "en_US-lessac-medium") -> str:
         try:
             out_file = self.output_dir / f"tts_{uuid.uuid4().hex[:8]}.wav"
-            cmd = ["python", "-m", "piper", "-m", voice, "-f", str(out_file), "--", text]
-            result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-            if result.returncode == 0:
-                return f"Audio opgeslagen: {out_file}"
-            return f"TTS-fout: {result.stderr}"
+            result = subprocess.run(
+                ["python", "-m", "piper", "-m", voice, "-f", str(out_file), "--", text],
+                capture_output=True, text=True, timeout=60
+            )
+            return f"Audio opgeslagen: {out_file}" if result.returncode == 0 else f"TTS-fout: {result.stderr}"
         except FileNotFoundError:
             return "Piper niet gevonden. Installeer met: pip install piper-tts"
         except Exception as e:
@@ -147,14 +141,12 @@ class Nexus:
             return f"Image-fout: {e}"
 
     def _tool_comfy_generate(self, prompt: str, workflow: str = "default_image") -> str:
-        """Genereer via ComfyUI. workflow kan 'default_image', 'video' of pad naar JSON zijn."""
         try:
             workflow_path = self.workflows_dir / f"{workflow}.json"
             if workflow_path.exists():
                 with open(workflow_path, "r", encoding="utf-8") as f:
                     payload = {"prompt": json.load(f)}
             else:
-                # Fallback basale image workflow
                 payload = {
                     "prompt": {
                         "3": {"inputs": {"text": prompt, "clip": ["4", 1]}, "class_type": "CLIPTextEncode"},
@@ -172,12 +164,10 @@ class Nexus:
                         "8": {"inputs": {"filename_prefix": "nexus", "images": ["7", 0]}, "class_type": "SaveImage"}
                     }
                 }
-
             response = requests.post(f"{self.comfy_url}/prompt", json=payload, timeout=30)
             if response.status_code == 200:
-                prompt_id = response.json().get("prompt_id")
-                return f"ComfyUI taak gestart (ID: {prompt_id}, workflow: {workflow}). Check ComfyUI output."
-            return f"ComfyUI fout: {response.status_code} - {response.text[:200]}"
+                return f"ComfyUI taak gestart (ID: {response.json().get('prompt_id')}, workflow: {workflow})."
+            return f"ComfyUI fout: {response.status_code}"
         except requests.exceptions.ConnectionError:
             return "ComfyUI niet bereikbaar op poort 8188."
         except Exception as e:
@@ -185,28 +175,36 @@ class Nexus:
 
     def _tool_health_check(self) -> str:
         checks = []
-        # Ollama
         try:
             r = requests.get("http://localhost:11434/api/tags", timeout=5)
             checks.append("Ollama: OK" if r.status_code == 200 else "Ollama: fout")
         except Exception:
             checks.append("Ollama: niet bereikbaar")
-        # ComfyUI
         try:
             r = requests.get(f"{self.comfy_url}/system_stats", timeout=5)
             checks.append("ComfyUI: OK" if r.status_code == 200 else "ComfyUI: fout")
         except Exception:
             checks.append("ComfyUI: niet bereikbaar")
-        checks.append(f"Geheugenpunten: {len(self.client.scroll(self.collection_name, limit=1)[0]) > 0}")
         return "\n".join(checks)
 
     def _tool_review_performance(self) -> str:
         return (
             f"Succesvolle antwoorden: {self.success_count}\n"
             f"Fouten: {self.error_count}\n"
-            f"Geschiedenis lengte: {len(self.history)}\n"
-            "Tip: Gebruik 'review_performance' regelmatig en pas tools of prompts aan."
+            f"Geschiedenis lengte: {len(self.history)}"
         )
+
+    def _tool_ingest_knowledge(self, path: str = "./knowledge") -> str:
+        """Laad tekstbestanden uit de knowledge-map in het geheugen."""
+        count = 0
+        try:
+            for file in Path(path).rglob("*.txt"):
+                text = file.read_text(encoding="utf-8")[:4000]
+                self.add_memory(f"Kennis uit {file.name}", text, score=0.8)
+                count += 1
+            return f"{count} kennisbestanden toegevoegd aan geheugen."
+        except Exception as e:
+            return f"Ingest-fout: {e}"
 
     def _load_config(self, config_path: str) -> None:
         try:
@@ -216,7 +214,6 @@ class Nexus:
             self.verifier_model = cfg.get("verifier_model", self.verifier_model)
             self.image_api_url = cfg.get("image_api_url", self.image_api_url)
             self.comfy_url = cfg.get("comfy_url", self.comfy_url)
-            logger.info("Config geladen")
         except Exception as e:
             logger.error(f"Config laden mislukt: {e}")
 
@@ -239,7 +236,7 @@ class Nexus:
             return response.json().get("response", "").strip()
         except requests.exceptions.ConnectionError:
             self.error_count += 1
-            return "[Fout: Ollama draait niet. Start Ollama eerst.]"
+            return "[Fout: Ollama draait niet.]"
         except Exception as e:
             self.error_count += 1
             return f"[LLM-fout: {e}]"
@@ -260,7 +257,6 @@ class Nexus:
             self.client.upsert(collection_name=self.collection_name, points=[point])
         except Exception as e:
             logger.error(f"Geheugen opslaan mislukt: {e}")
-            self.error_count += 1
 
     def search_memory(self, query: str, top_k: int = 3, min_score: float = 0.65) -> List[Dict[str, Any]]:
         try:
@@ -302,7 +298,7 @@ class Nexus:
             tool_info = "\n\nBeschikbare tools: " + ", ".join(self.tools.keys())
             tool_info += "\nGebruik tools door te antwoorden met: TOOL: naam(argumenten)"
 
-        full_prompt = f"""Je bent Nexus, een lokale AI-assistent met zelfverbetering.
+        full_prompt = f"""Je bent Nexus, een lokale AI-assistent met zelfverbetering en tools.
 
 Context uit geheugen:
 {context}
@@ -314,7 +310,6 @@ Antwoord duidelijk en nauwkeurig. Gebruik tools als dat nodig is."""
 
         antwoord = self._call_llm(full_prompt)
 
-        # Verbeterde tool-detectie (meerdere regels mogelijk)
         if use_tools and "TOOL:" in antwoord:
             try:
                 for line in antwoord.splitlines():
@@ -331,8 +326,7 @@ Antwoord duidelijk en nauwkeurig. Gebruik tools als dat nodig is."""
                 antwoord += f"\n[Tool-fout: {e}]"
                 self.error_count += 1
 
-        # Verificatie-loop
-        for i in range(max_iterations):
+        for _ in range(max_iterations):
             if antwoord.startswith("["):
                 break
             verify_prompt = f"Controleer dit antwoord kritisch. Antwoord alleen met GOED of FOUT: <reden>\n\n{antwoord}"
@@ -340,33 +334,60 @@ Antwoord duidelijk en nauwkeurig. Gebruik tools als dat nodig is."""
             if verificatie.upper().startswith("GOED"):
                 break
             antwoord = self._call_llm(
-                f"Verbeter het antwoord op basis van de kritiek.\n\n"
-                f"Vraag: {prompt}\nHuidig: {antwoord}\nKritiek: {verificatie}\n\nVerbeterd antwoord:"
+                f"Verbeter het antwoord.\nVraag: {prompt}\nHuidig: {antwoord}\nKritiek: {verificatie}\n\nVerbeterd:"
             )
 
         self.add_memory(prompt, antwoord)
         self.history.append({"role": "user", "content": prompt})
         self.history.append({"role": "assistant", "content": antwoord})
         self.success_count += 1
-        logger.info("Generate afgerond")
         return antwoord
 
     def auto_improve(self) -> str:
-        """Eenvoudige auto-improve: bekijk recente fouten en stel verbeteringen voor."""
         recent = self.search_memory("fout OR error OR probleem", top_k=5)
         if not recent:
-            return "Geen recente problemen gevonden. Systeem lijkt stabiel."
+            return "Geen recente problemen gevonden."
         summary = "\n".join(m.get("prompt", "") + " -> " + m.get("verbeterd", "")[:100] for m in recent)
-        suggest = self._call_llm(
-            f"Analyseer deze recente interacties en stel 2-3 concrete verbeteringen voor aan Nexus (tools, prompts, of setup):\n\n{summary}"
+        return self._call_llm(
+            f"Analyseer deze interacties en stel 2-3 concrete verbeteringen voor:\n\n{summary}"
         )
-        logger.info("Auto-improve uitgevoerd")
-        return suggest
+
+    def autonomous_run(self, goal: str, max_steps: int = 5) -> str:
+        """Autonome modus: maakt een plan en voert stappen uit."""
+        logger.info(f"Autonome run gestart: {goal}")
+        plan_prompt = f"""Maak een concreet stappenplan (max {max_steps} stappen) om dit doel te bereiken.
+Gebruik beschikbare tools waar mogelijk.
+
+Doel: {goal}
+
+Plan:"""
+        plan = self._call_llm(plan_prompt)
+        results = [f"Plan:\n{plan}"]
+
+        for step in range(1, max_steps + 1):
+            step_prompt = f"""Voer de volgende stap van het plan uit.
+
+Doel: {goal}
+Plan:
+{plan}
+
+Vorige resultaten:
+{chr(10).join(results[-2:])}
+
+Stap {step}: Geef een concrete actie of antwoord. Gebruik TOOL: als nodig."""
+            step_result = self.generate(step_prompt, max_iterations=1)
+            results.append(f"Stap {step}: {step_result[:500]}")
+            if "KLAAR" in step_result.upper() or "DONE" in step_result.upper():
+                break
+
+        final = "\n\n".join(results)
+        self.add_memory(f"Autonoom doel: {goal}", final)
+        return final
 
 
 if __name__ == "__main__":
-    print("Nexus-AI gestart (met monitoring). Typ 'exit' om te stoppen.\n")
-    print("Extra commando's: health, review, improve\n")
+    print("Nexus-AI gestart (met autonome modus). Typ 'exit' om te stoppen.\n")
+    print("Commando's: health, review, improve, auto <doel>\n")
     nexus = Nexus()
     while True:
         try:
@@ -381,6 +402,9 @@ if __name__ == "__main__":
                 print("Nexus:", nexus._tool_review_performance())
             elif user.lower() == "improve":
                 print("Nexus:", nexus.auto_improve())
+            elif user.lower().startswith("auto "):
+                goal = user[5:].strip()
+                print("Nexus (autonoom):\n", nexus.autonomous_run(goal))
             else:
                 print("Nexus:", nexus.generate(user))
             print()
