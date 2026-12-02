@@ -1,12 +1,14 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn en export. Draait volledig lokaal via Ollama + Qdrant.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS en image-generatie. Draait volledig lokaal via Ollama + Qdrant.
 
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
-- Ingebouwde tools: calculator, bestanden lezen/schrijven, map listing, systeeminfo
+- Ingebouwde tools: calculator, bestanden, systeeminfo
+- **TTS** via Piper (optioneel)
+- **Image-generatie** via lokale Automatic1111/ComfyUI API
 - Eigen tools registreren
 - Multi-turn gesprek
 - Export naar Markdown (Obsidian)
@@ -24,28 +26,27 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn en export. Draait v
    source venv/bin/activate  # of venv\Scripts\activate
    pip install -r requirements.txt
    ```
-4. Start:
+4. (Optioneel) TTS:
+   ```bash
+   pip install piper-tts
+   python -m piper.download_voices en_US-lessac-medium
+   ```
+5. (Optioneel) Image-generatie: start Automatic1111 of ComfyUI op `http://127.0.0.1:7860`
+6. Start:
    ```bash
    python nexus.py
    ```
 
-## Gebruik als library
+## Gebruik
 ```python
 from nexus import Nexus
 
 nexus = Nexus()
-print(nexus.generate("Wat is 15 * 23?"))  # gebruikt calculator-tool
-print(nexus.export_memory_to_markdown())
+print(nexus.generate("Wat is 15 * 23?"))
+print(nexus.generate("TOOL: tts(Hallo wereld)"))
+print(nexus.generate("TOOL: generate_image(een cyberpunk kat)"))
 ```
 
-## Eigen tool toevoegen
-```python
-def mijn_tool(arg: str) -> str:
-    return f"Resultaat: {arg}"
-
-nexus.register_tool("mijn_tool", mijn_tool)
-```
-
-## Beperkingen
-- Afbeeldingen, video en spraak vereisen extra engines (ComfyUI, TTS, etc.)
-- Geen cloud-afhankelijkheden
+## Opmerkingen
+- Video-generatie is nog niet ingebouwd (vereist zwaardere engines zoals Wan of AnimateDiff).
+- Alles blijft 100% lokaal.
