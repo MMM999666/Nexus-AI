@@ -33,31 +33,59 @@ class ChipTools:
             return f"Fout: {e}"
 
     def generate_verilog(self, description: str, module_name: str = "top") -> str:
-        """Genereer echte Verilog met LLM als beschikbaar, anders skeleton."""
+        """Genereer echte Verilog met geavanceerde prompt engineering."""
         path = self.work_dir / f"{module_name}.v"
 
         if self.llm_call:
-            prompt = f"""Schrijf complete, synthetiseerbare Verilog-code voor de volgende beschrijving.
+            # Geavanceerde prompt: rol + structured CoT + constraints + few-shot style
+            prompt = f"""Je bent een senior Verilog RTL-engineer met 15+ jaar ervaring in digitale chipdesign.
+Je schrijft alleen synthetiseerbare, correcte en schone Verilog die direct door Yosys kan worden gesynthetiseerd.
+
+### Taak
+Schrijf een complete Verilog-module voor de volgende specificatie.
+
 Module naam: {module_name}
-Beschrijving: {description}
+Specificatie: {description}
 
-Eisen:
-- Alleen geldige Verilog (geen SystemVerilog tenzij nodig)
-- Inclusief clock en reset als dat logisch is
-- Duidelijke comments
-- Geen placeholders of TODO
-- Zorg dat het syntheseerbaar is met Yosys
+### Werkwijze (volg deze stappen intern)
+1. Analyseer de specificatie: is het combinatorisch of sequentieel?
+2. Bepaal de juiste poorten (inputs, outputs, clock, reset).
+3. Kies de juiste stijl (always_ff / always_comb / assign).
+4. Denk na over edge cases (reset gedrag, overflow, enable).
+5. Schrijf daarna pas de code.
 
-Geef alleen de Verilog-code, niets anders."""
+### Harde eisen
+- Alleen geldige Verilog-2001 of later (geen SystemVerilog tenzij strikt nodig)
+- Volledig synthetiseerbaar met Yosys (geen delays, geen initial blocks voor logica)
+- Altijd clock en asynchronous of synchronous reset toevoegen als het sequentieel is
+- Duidelijke comments bij belangrijke logica
+- Geen TODO, geen placeholders, geen onvolledige modules
+- Geen testbench, alleen de module zelf
+- Code moet direct compileerbaar zijn
+
+### Outputformaat
+Geef **alleen** de pure Verilog-code. Geen uitleg ervoor of erna. Geen markdown code blocks.
+
+Begin nu."""
+
             code = self.llm_call(prompt)
-            # Extract code if wrapped in markdown
+
+            # Schoon de output op
             if "```" in code:
                 parts = code.split("```")
                 code = parts[1] if len(parts) > 1 else code
-                if code.startswith("verilog") or code.startswith("v"):
-                    code = "\n".join(code.splitlines()[1:])
-            path.write_text(code.strip(), encoding="utf-8")
-            return f"LLM-gegenereerde Verilog geschreven naar {path}\n\n--- Code ---\n{code[:1500]}"
+                lines = code.splitlines()
+                if lines and (lines[0].strip().lower() in ("verilog", "v", "systemverilog")):
+                    code = "\n".join(lines[1:])
+            code = code.strip()
+
+            # Fallback als het model te veel uitleg geeft
+            if not code.startswith("module") and "module" in code:
+                idx = code.find("module")
+                code = code[idx:]
+
+            path.write_text(code, encoding="utf-8")
+            return f"LLM-gegenereerde Verilog (geavanceerde prompt) geschreven naar {path}\n\n--- Code ---\n{code[:2000]}"
         else:
             skeleton = f"""// Gegenereerd door Nexus ChipTools (geen LLM)
 // Beschrijving: {description}
