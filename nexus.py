@@ -45,7 +45,8 @@ class Nexus:
         self.output_dir = Path("./outputs")
         self.workflows_dir = Path("./workflows")
         self.knowledge_dir = Path("./knowledge")
-        self.chip = ChipTools()
+        # ChipTools krijgt de LLM-functie voor echte Verilog-generatie
+        self.chip = ChipTools(llm_call=self._call_llm)
         for d in [self.memory_export_dir, self.output_dir, self.workflows_dir, self.knowledge_dir]:
             d.mkdir(exist_ok=True)
         self.tools: Dict[str, Callable] = {}
@@ -63,7 +64,7 @@ class Nexus:
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=384, distance=Distance.COSINE),
             )
-        logger.info("Nexus geïnitialiseerd (met ChipTools)")
+        logger.info("Nexus geïnitialiseerd (met LLM-gestuurde ChipTools)")
 
     def _register_builtin_tools(self) -> None:
         self.register_tool("calculator", self._tool_calculator)
@@ -83,6 +84,7 @@ class Nexus:
         self.register_tool("iverilog_sim", self._tool_iverilog_sim)
         self.register_tool("chip_status", self._tool_chip_status)
         self.register_tool("chip_example_flow", self._tool_chip_example_flow)
+        self.register_tool("openlane_flow", self._tool_openlane_flow)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
@@ -227,10 +229,13 @@ class Nexus:
         return self.chip.iverilog_sim(parts[0], parts[1] if len(parts) > 1 else None)
 
     def _tool_chip_status(self) -> str:
-        return self.chip.openroad_status()
+        return self.chip.openlane_status()
 
     def _tool_chip_example_flow(self, description: str) -> str:
         return self.chip.example_flow(description)
+
+    def _tool_openlane_flow(self, design: str = "top") -> str:
+        return self.chip.openlane_flow(design)
 
     def _load_config(self, config_path: str) -> None:
         try:
@@ -325,7 +330,7 @@ class Nexus:
             tool_info += "\nGebruik tools door te antwoorden met: TOOL: naam(argumenten)"
 
         full_prompt = f"""Je bent Nexus, een lokale AI-assistent met zelfverbetering en tools.
-Inclusief chip-design tools (Yosys, Icarus, Verilog).
+Inclusief chip-design tools (LLM-Verilog, Yosys, Icarus, OpenLane).
 
 Context uit geheugen:
 {context}
@@ -412,7 +417,7 @@ Stap {step}: Geef een concrete actie of antwoord. Gebruik TOOL: als nodig."""
 
 
 if __name__ == "__main__":
-    print("Nexus-AI gestart (met ChipTools). Typ 'exit' om te stoppen.\n")
+    print("Nexus-AI gestart (met LLM ChipTools). Typ 'exit' om te stoppen.\n")
     print("Commando's: health, review, improve, auto <doel>\n")
     nexus = Nexus()
     while True:
