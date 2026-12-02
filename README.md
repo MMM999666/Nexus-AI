@@ -1,11 +1,13 @@
 # Nexus-AI
 
-Zelfverbeterend AI-systeem met RAG, vector database (Qdrant) en lokale LLM via Ollama.
+Zelfverbeterend AI-systeem met RAG, vector database (Qdrant), verificatie-loop en lokale LLM via Ollama.
 
 ## Functies
 - Lokale LLM (Ollama) – volledig onafhankelijk
 - RAG met vectorgeheugen
-- Zelfkritiek en zelfcorrectie
+- Verificatie-loop (zelfkritiek + correctie)
+- Multi-model support (hoofdmodel + verifier)
+- Export naar Markdown (Obsidian-vriendelijk)
 - Persistent geheugen
 
 ## Installatie
@@ -14,7 +16,7 @@ Zelfverbeterend AI-systeem met RAG, vector database (Qdrant) en lokale LLM via O
 Download en installeer Ollama:  
 https://ollama.com
 
-Download daarna het standaard model:
+Download het model:
 ```bash
 ollama pull qwen3.5:4b
 ```
@@ -33,20 +35,25 @@ pip install -r requirements.txt
 ```
 
 ### 4. Starten
-Zorg dat Ollama draait, en voer uit:
 ```bash
 python nexus.py
 ```
 
-## Gebruik in je eigen code
+## Gebruik
 ```python
 from nexus import Nexus
 
-nexus = Nexus()  # gebruikt standaard qwen3.5:4b
+nexus = Nexus()
+# of met config:
+# nexus = Nexus(config_path="config.json")
+
 antwoord = nexus.generate("Hoe maak ik een sterk wachtwoord?")
 print(antwoord)
+
+# Export geheugen naar Markdown
+path = nexus.export_memory_to_markdown()
+print(path)
 ```
 
-## Opmerkingen
-- Het geheugen wordt opgeslagen in de map `nexus_qdrant`.
-- Standaard model is `qwen3.5:4b`. Je kunt het aanpassen: `Nexus(model="llama3.2")`.
+## Config (optioneel)
+Kopieer `config.example.json` naar `config.json` en pas aan.
