@@ -12,6 +12,7 @@ from typing import List, Dict, Any, Optional, Callable
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
 from sentence_transformers import SentenceTransformer
+from chip_tools import ChipTools
 
 
 logging.basicConfig(
@@ -44,6 +45,7 @@ class Nexus:
         self.output_dir = Path("./outputs")
         self.workflows_dir = Path("./workflows")
         self.knowledge_dir = Path("./knowledge")
+        self.chip = ChipTools()
         for d in [self.memory_export_dir, self.output_dir, self.workflows_dir, self.knowledge_dir]:
             d.mkdir(exist_ok=True)
         self.tools: Dict[str, Callable] = {}
@@ -61,7 +63,7 @@ class Nexus:
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=384, distance=Distance.COSINE),
             )
-        logger.info("Nexus geïnitialiseerd")
+        logger.info("Nexus geïnitialiseerd (met ChipTools)")
 
     def _register_builtin_tools(self) -> None:
         self.register_tool("calculator", self._tool_calculator)
@@ -75,6 +77,12 @@ class Nexus:
         self.register_tool("health_check", self._tool_health_check)
         self.register_tool("review_performance", self._tool_review_performance)
         self.register_tool("ingest_knowledge", self._tool_ingest_knowledge)
+        # Chip design tools
+        self.register_tool("generate_verilog", self._tool_generate_verilog)
+        self.register_tool("yosys_synth", self._tool_yosys_synth)
+        self.register_tool("iverilog_sim", self._tool_iverilog_sim)
+        self.register_tool("chip_status", self._tool_chip_status)
+        self.register_tool("chip_example_flow", self._tool_chip_example_flow)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
@@ -195,7 +203,6 @@ class Nexus:
         )
 
     def _tool_ingest_knowledge(self, path: str = "./knowledge") -> str:
-        """Laad tekstbestanden uit de knowledge-map in het geheugen."""
         count = 0
         try:
             for file in Path(path).rglob("*.txt"):
@@ -205,6 +212,25 @@ class Nexus:
             return f"{count} kennisbestanden toegevoegd aan geheugen."
         except Exception as e:
             return f"Ingest-fout: {e}"
+
+    # --- Chip design tools ---
+    def _tool_generate_verilog(self, description: str) -> str:
+        return self.chip.generate_verilog(description)
+
+    def _tool_yosys_synth(self, verilog_file: str) -> str:
+        return self.chip.yosys_synth(verilog_file)
+
+    def _tool_iverilog_sim(self, files: str) -> str:
+        parts = [p.strip() for p in files.split(",") if p.strip()]
+        if not parts:
+            return "Geef verilog_file[,tb_file]"
+        return self.chip.iverilog_sim(parts[0], parts[1] if len(parts) > 1 else None)
+
+    def _tool_chip_status(self) -> str:
+        return self.chip.openroad_status()
+
+    def _tool_chip_example_flow(self, description: str) -> str:
+        return self.chip.example_flow(description)
 
     def _load_config(self, config_path: str) -> None:
         try:
@@ -299,6 +325,7 @@ class Nexus:
             tool_info += "\nGebruik tools door te antwoorden met: TOOL: naam(argumenten)"
 
         full_prompt = f"""Je bent Nexus, een lokale AI-assistent met zelfverbetering en tools.
+Inclusief chip-design tools (Yosys, Icarus, Verilog).
 
 Context uit geheugen:
 {context}
@@ -353,10 +380,9 @@ Antwoord duidelijk en nauwkeurig. Gebruik tools als dat nodig is."""
         )
 
     def autonomous_run(self, goal: str, max_steps: int = 5) -> str:
-        """Autonome modus: maakt een plan en voert stappen uit."""
         logger.info(f"Autonome run gestart: {goal}")
         plan_prompt = f"""Maak een concreet stappenplan (max {max_steps} stappen) om dit doel te bereiken.
-Gebruik beschikbare tools waar mogelijk.
+Gebruik beschikbare tools waar mogelijk (inclusief chip-tools).
 
 Doel: {goal}
 
@@ -386,7 +412,7 @@ Stap {step}: Geef een concrete actie of antwoord. Gebruik TOOL: als nodig."""
 
 
 if __name__ == "__main__":
-    print("Nexus-AI gestart (met autonome modus). Typ 'exit' om te stoppen.\n")
+    print("Nexus-AI gestart (met ChipTools). Typ 'exit' om te stoppen.\n")
     print("Commando's: health, review, improve, auto <doel>\n")
     nexus = Nexus()
     while True:
