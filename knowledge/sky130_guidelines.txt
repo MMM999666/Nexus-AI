@@ -1,11 +1,20 @@
-SkyWater sky130 PDK - basis guidelines
+SkyWater sky130 PDK - practical open-source guidelines
 
-- Open-source 130nm process design kit
-- Gebruik met OpenLane / OpenROAD voor RTL-to-GDS
-- Design rules: minimale metal width, via rules, antenna rules
-- Timing: typische stdcell delays beschikbaar in Liberty files
-- Power: multi-VT libraries beschikbaar
-- Aanbevolen: start met kleine designs, verifieer met LVS/DRC via Magic of KLayout
-- Fabricage via TinyTapeout of vergelijkbare open shuttle services
+- Open-source 130nm process design kit (Google + SkyWater)
+- Gebruik met LibreLane (aanbevolen, opvolger van OpenLane) of OpenLane voor RTL-to-GDSII
+- Standard cell library: sky130_fd_sc_hd (high density) is meest gebruikt
+- Design rules: minimale metal width, via en contact rules, antenna rules — altijd DRC/LVS checken met Magic of KLayout
+- Timing: typische stdcell delays in Liberty files; start met conservatieve clock period
+- Power: multi-VT libraries beschikbaar; let op leakage vs performance
+- Clock: synchronous designs preferred; good clock tree via OpenROAD
+- Aanbevolen workflow:
+  1. Spec → multi-agent Verilog (Nexus)
+  2. Testbench + simulation (Icarus)
+  3. Formal check (SymbiYosys) waar mogelijk
+  4. Yosys synthesis
+  5. LibreLane/OpenLane flow → GDSII
+  6. LVS/DRC met Magic/KLayout
+- Fabricage: TinyTapeout, ChipFoundry, of andere open shuttle services
+- Verificatie is essentieel: nooit blind vertrouwen op gegenereerde RTL. Gebruik self-checking TB + formal waar mogelijk.
 
-Verificatie is essentieel: nooit blind vertrouwen op gegenereerde RTL.
+Bronnen: open-source PDK docs, OpenLane/LibreLane examples, RTLLM/VerilogEval best practices.
