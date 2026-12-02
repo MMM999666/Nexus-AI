@@ -1,14 +1,15 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS en image-generatie. Draait volledig lokaal via Ollama + Qdrant.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image- en video-generatie. Draait volledig lokaal via Ollama + Qdrant.
 
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
 - Ingebouwde tools: calculator, bestanden, systeeminfo
-- **TTS** via Piper (optioneel)
-- **Image-generatie** via lokale Automatic1111/ComfyUI API
+- **TTS** via Piper
+- **Image-generatie** via Automatic1111 of ComfyUI
+- **ComfyUI-integratie** voor image én video-workflows (Wan, AnimateDiff, etc.)
 - Eigen tools registreren
 - Multi-turn gesprek
 - Export naar Markdown (Obsidian)
@@ -23,7 +24,7 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS en image-gener
    git clone https://github.com/MMM999666/Nexus-AI.git
    cd Nexus-AI
    python -m venv venv
-   source venv/bin/activate  # of venv\Scripts\activate
+   source venv/bin/activate
    pip install -r requirements.txt
    ```
 4. (Optioneel) TTS:
@@ -31,7 +32,9 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS en image-gener
    pip install piper-tts
    python -m piper.download_voices en_US-lessac-medium
    ```
-5. (Optioneel) Image-generatie: start Automatic1111 of ComfyUI op `http://127.0.0.1:7860`
+5. (Optioneel) ComfyUI:
+   - Installeer ComfyUI en start het (standaard poort 8188)
+   - Download de gewenste modellen (FLUX, Wan, etc.)
 6. Start:
    ```bash
    python nexus.py
@@ -44,9 +47,12 @@ from nexus import Nexus
 nexus = Nexus()
 print(nexus.generate("Wat is 15 * 23?"))
 print(nexus.generate("TOOL: tts(Hallo wereld)"))
-print(nexus.generate("TOOL: generate_image(een cyberpunk kat)"))
+print(nexus.generate("TOOL: generate_image(cyberpunk kat)"))
+print(nexus.generate("TOOL: comfy_generate(een cyberpunk stad bij nacht)"))
 ```
 
-## Opmerkingen
-- Video-generatie is nog niet ingebouwd (vereist zwaardere engines zoals Wan of AnimateDiff).
-- Alles blijft 100% lokaal.
+## ComfyUI / Video
+- Start ComfyUI op `http://127.0.0.1:8188`
+- De tool `comfy_generate` queue't een basale image-workflow
+- Voor video (Wan, AnimateDiff, etc.): laad je eigen workflow JSON in ComfyUI en pas de tool aan, of gebruik de ComfyUI interface direct
+- Alles blijft 100% lokaal
