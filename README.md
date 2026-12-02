@@ -1,13 +1,17 @@
 # Nexus-AI
 
-Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **open-source chip-design tools**.
+Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **open-source chip-design tools** (LLM-gestuurde Verilog + OpenLane).
 
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
 - Ingebouwde tools: calculator, bestanden, systeeminfo, TTS, image, ComfyUI
-- **Chip-design tools** (Yosys, Icarus Verilog, Verilog-generator, OpenROAD-status)
+- **Chip-design tools**
+  - LLM-gestuurde Verilog-generatie (echte code)
+  - Yosys-synthese
+  - Icarus Verilog-simulatie
+  - OpenLane-flow wrapper
 - **Zelf-monitoring**: logging, health check, performance review
 - **Auto-improve**: analyseert problemen en stelt verbeteringen voor
 - **Autonome modus**: maakt een plan en voert stappen zelfstandig uit
@@ -40,7 +44,7 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
 6. (Optioneel) Chip tools:
    - Yosys: `apt install yosys` of van https://github.com/YosysHQ/yosys
    - Icarus Verilog: `apt install iverilog`
-   - OpenROAD / OpenLane: zie https://openroad.readthedocs.io
+   - OpenLane: https://openlane.readthedocs.io (vaak via Docker)
 7. (Optioneel) Kennis: plaats `.txt` bestanden in de map `knowledge/`
 8. Start:
    ```bash
@@ -52,9 +56,9 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
 from nexus import Nexus
 
 nexus = Nexus()
-print(nexus.generate("TOOL: generate_verilog(4-bit counter met enable)"))
+print(nexus.generate("TOOL: generate_verilog(4-bit counter met enable en reset)"))
 print(nexus.generate("TOOL: yosys_synth(top.v)"))
-print(nexus.generate("TOOL: chip_example_flow(simpele AND-poort)"))
+print(nexus.generate("TOOL: openlane_flow(top)"))
 ```
 
 ### CLI extra commando's
@@ -65,16 +69,16 @@ print(nexus.generate("TOOL: chip_example_flow(simpele AND-poort)"))
 
 ## Chip design
 Nexus kan nu:
-- Verilog-skeletons genereren
-- Yosys-synthese aanroepen (als geïnstalleerd)
+- **Echte Verilog** genereren met de lokale LLM
+- Yosys-synthese aanroepen
 - Icarus-simulatie aanroepen
-- OpenROAD-status checken
-- Kennis uit `knowledge/` (bijv. sky130 guidelines) gebruiken
+- OpenLane-flow starten (als geïnstalleerd)
+- Kennis uit `knowledge/` gebruiken
 
 **Beperkingen (eerlijk):**
-- Geen volledige autonome “van spec tot productie-GDSII”. Dat vereist commerciële tools (Cadence Cerebrus, Synopsys etc.) + foundry PDK’s.
-- Open-source flow (OpenLane + sky130) is het dichtste wat lokaal haalbaar is.
-- Verificatie blijft cruciaal — LLM’s kunnen fouten maken in RTL.
+- Geen volledige autonome “van spec tot productie-GDSII” op het niveau van Cadence Cerebrus.
+- OpenLane + sky130 is de sterkste open lokale flow.
+- Verificatie blijft cruciaal — LLM-RTL moet altijd gecontroleerd worden.
 - Fysieke fabricage hangt af van externe foundries (TinyTapeout, efabless, etc.).
 
 ## Logging
