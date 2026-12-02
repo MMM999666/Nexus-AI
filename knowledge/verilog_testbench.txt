@@ -1,0 +1,81 @@
+Verilog Testbench Opzetten - Praktische Handleiding
+
+=== Basisstructuur ===
+`timescale 1ns/1ps
+
+module top_tb;
+  // Signalen
+  reg        clk;
+  reg        rst;
+  wire [3:0] count;
+
+  // DUT instantiëren
+  top dut (
+    .clk   (clk),
+    .rst   (rst),
+    .count (count)
+  );
+
+  // Clock generator
+  initial clk = 0;
+  always #5 clk = ~clk;   // 100 MHz
+
+  // Stimulus + checks
+  initial begin
+    rst = 1;
+    #20;
+    rst = 0;
+
+    #100;
+    if (count !== 4'd10) begin
+      $display("FAIL: count = %d", count);
+    end else begin
+      $display("PASS");
+    end
+
+    $finish;
+  end
+
+  // Waveform dump
+  initial begin
+    $dumpfile("sim.vcd");
+    $dumpvars(0, top_tb);
+  end
+endmodule
+
+=== Belangrijke onderdelen ===
+- Clock: always #5 clk = ~clk;
+- Reset sequence: rst = 1; #20; rst = 0;
+- Self-checking: if (out !== expected) $display("FAIL");
+- $display / $monitor voor status
+- $finish om simulatie te stoppen
+- $dumpfile + $dumpvars voor waveforms (GTKWave)
+
+=== Self-checking voorbeeld ===
+initial begin
+  rst = 1; #20; rst = 0;
+  repeat (20) @(posedge clk);
+
+  if (count == 4'd20)
+    $display("PASS");
+  else
+    $display("FAIL: expected 20, got %d", count);
+
+  $finish;
+end
+
+=== Task voor herbruikbare reset ===
+task apply_reset;
+  begin
+    rst = 1;
+    repeat (5) @(posedge clk);
+    rst = 0;
+    @(posedge clk);
+  end
+endtask
+
+=== Tips ===
+- Test edge cases (reset, enable, overflow, boundary)
+- Gebruik self-checking waar mogelijk
+- Houd testbench gescheiden van RTL
+- In Nexus: gebruik generate_testbench of full_verification_flow
