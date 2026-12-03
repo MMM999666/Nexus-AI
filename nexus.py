@@ -6,6 +6,7 @@ import math
 import subprocess
 import base64
 import logging
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Callable
@@ -27,12 +28,21 @@ class Nexus:
     def __init__(
         self,
         path: str = "./nexus_qdrant",
-        model: str = "qwen3.5:4b",
+        model: str = "qwen3:1.7b",
         verifier_model: Optional[str] = None,
         config_path: Optional[str] = None,
         image_api_url: str = "http://127.0.0.1:7860/sdapi/v1/txt2img",
         comfy_url: str = "http://127.0.0.1:8188",
     ):
+        # Try to clean lock if previous crash
+        lock_path = Path(path) / ".lock"
+        if lock_path.exists():
+            try:
+                shutil.rmtree(path, ignore_errors=True)
+                logger.warning("Oude Qdrant lock verwijderd")
+            except Exception:
+                pass
+
         self.client = QdrantClient(path=path)
         self.embedder = SentenceTransformer("all-MiniLM-L6-v2")
         self.collection_name = "nexus_memory"
@@ -77,7 +87,6 @@ class Nexus:
         self.register_tool("health_check", self._tool_health_check)
         self.register_tool("review_performance", self._tool_review_performance)
         self.register_tool("ingest_knowledge", self._tool_ingest_knowledge)
-        # Advanced chip tools
         self.register_tool("generate_verilog", self._tool_generate_verilog)
         self.register_tool("generate_verilog_multi", self._tool_generate_verilog_multi)
         self.register_tool("generate_testbench", self._tool_generate_testbench)
@@ -127,14 +136,11 @@ class Nexus:
 
     def _tool_tts(self, text: str, voice: str = "en_US-lessac-medium") -> str:
         try:
-            out_file = self.output_dir / f"tts_{uuid.uuid4().hex[:8]}.wav"
-            result = subprocess.run(
-                ["python", "-m", "piper", "-m", voice, "-f", str(out_file), "--", text],
-                capture_output=True, text=True, timeout=60
-            )
-            return f"Audio opgeslagen: {out_file}" if result.returncode == 0 else f"TTS-fout: {result.stderr}"
-        except FileNotFoundError:
-            return "Piper niet gevonden."
+            import pyttsx3
+            engine = pyttsx3.init()
+            engine.say(text[:500])
+            engine.runAndWait()
+            return "Uitgesproken via pyttsx3"
         except Exception as e:
             return f"TTS-fout: {e}"
 
