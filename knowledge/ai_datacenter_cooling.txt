@@ -1,0 +1,18 @@
+AI Data Center Cooling - Colossus and Industry Practices
+
+Colossus (xAI / SpaceXAI) uses advanced liquid cooling for high-density GPU racks:
+- Direct-to-chip liquid cooling with cold plates on GPUs/CPUs
+- Coolant Distribution Units (CDU) with redundant pumps
+- Quick-disconnect manifolds
+- Rear-door heat exchangers for room-neutral operation
+- Rack: typically 8 servers x 8 H100 GPUs = 64 GPUs per rack (Supermicro 4U style)
+- High power density requires liquid cooling over air
+
+General industry:
+- Evaporative cooling towers vs closed-loop dry coolers
+- Air-cooled chillers as backup
+- Immersion cooling emerging for extreme density
+- Water usage: Colossus 1 reported ~800,000 gallons/day in some analyses (aquifer concerns vs traditional plants)
+- Efficiency: Liquid cooling enables higher density and lower PUE
+
+Key for chip design: Power density on die/package drives cooling choice. AI accelerators often >1kW per server.

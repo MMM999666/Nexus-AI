@@ -1,0 +1,18 @@
+AI Data Center Power and Emissions - Colossus Turbines
+
+Colossus 2 (Southaven, MS) powered largely by temporary trailer-mounted gas turbines:
+- Peak ~69 turbines by mid-2026
+- Many without Selective Catalytic Reduction (SCR)
+- Satellite (NASA TEMPO / MIT/Carbon Mapper, PNAS Dec 2026): average NOx ~870 ± 165 kg/h after Feb 2026 (~19x permitted expectation of ~47 kg/h for 41 permanent SCR turbines)
+- Peak NOx ~1250 kg/h
+
+Potential emissions (manufacturer profiles, estimates):
+- 30 turbines: ~2500 short tons NOx/year, ~4000 CO, ~22 formaldehyde
+- 57 turbines: NOx ~5300 tpy, CO ~1731 tpy, formaldehyde ~46.6 tpy
+
+Colossus 1 (Memphis):
+- Permit for 15 turbines
+- Formaldehyde limit ~9.79 tons/12 months
+- HAP ~13.71 tons
+
+Notes: Temporary turbines often higher emissions. SCR can cut NOx >90%. Formaldehyde is a HAP (cancer risk). Communities near sites have elevated respiratory issues.

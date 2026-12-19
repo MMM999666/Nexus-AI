@@ -1,0 +1,13 @@
+Chip Thermal Management and Power Density for AI Accelerators
+
+Power density is critical for AI chips:
+- Modern GPUs (H100 etc.): high TDP, often liquid-cooled at scale
+- Direct-to-chip cold plates transfer heat efficiently
+- Chip design implications: floorplanning, power delivery network (PDN), thermal vias, package design
+- sky130 notes: lower density process, but principles apply; watch leakage vs dynamic power
+- Estimations: for high-power designs, consider liquid cooling readiness
+- Colossus-scale: 64 GPUs/rack requires facility-level CDUs
+
+Useful formulas (approximate):
+- Cooling capacity needed ≈ power draw (kW) * 1.1-1.3 (for overhead)
+- Liquid flow rates depend on delta-T (typically 5-10°C rise)

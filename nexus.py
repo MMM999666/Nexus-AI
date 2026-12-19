@@ -73,7 +73,7 @@ class Nexus:
                 collection_name=self.collection_name,
                 vectors_config=VectorParams(size=384, distance=Distance.COSINE),
             )
-        logger.info("Nexus geïnitialiseerd (met production-grade ChipTools)")
+        logger.info("Nexus geïnitialiseerd (met production-grade ChipTools + AI infra tools)")
 
     def _register_builtin_tools(self) -> None:
         self.register_tool("calculator", self._tool_calculator)
@@ -99,6 +99,8 @@ class Nexus:
         self.register_tool("chip_status", self._tool_chip_status)
         self.register_tool("openlane_flow", self._tool_openlane_flow)
         self.register_tool("chip_example_flow", self._tool_chip_example_flow)
+        self.register_tool("estimate_cooling", self._tool_estimate_cooling)
+        self.register_tool("estimate_emissions", self._tool_estimate_emissions)
 
     def _tool_calculator(self, expression: str) -> str:
         try:
@@ -228,6 +230,36 @@ class Nexus:
     def _tool_chip_example_flow(self, description: str) -> str:
         return self.chip.example_flow(description)
 
+    def _tool_estimate_cooling(self, power_kw: str) -> str:
+        try:
+            p = float(power_kw)
+            overhead = 1.2
+            cooling_kw = p * overhead
+            # Rough liquid cooling estimate: delta-T 7C, specific heat water
+            flow_lpm = (cooling_kw * 60) / (4.186 * 7)  # approx
+            return (f"Power: {p} kW\n"
+                    f"Estimated cooling capacity needed: {cooling_kw:.1f} kW (with 20% overhead)\n"
+                    f"Approx liquid flow rate (7°C delta-T): {flow_lpm:.0f} L/min\n"
+                    f"Recommendation: Direct-to-chip liquid cooling for >50 kW/rack. CDU recommended.")
+        except Exception as e:
+            return f"Fout: geef power in kW, pl. 100. {e}"
+
+    def _tool_estimate_emissions(self, args: str) -> str:
+        # Simple: number of turbines or power
+        try:
+            num = int(args.split()[0]) if args else 30
+            # Rough based on Colossus estimates
+            nox_tpy = num * 80  # approx
+            co_tpy = num * 130
+            form_tpy = num * 0.7
+            return (f"Rough estimate for {num} temporary gas turbines:\n"
+                    f"NOx: ~{nox_tpy} tpy\n"
+                    f"CO: ~{co_tpy} tpy\n"
+                    f"Formaldehyde: ~{form_tpy:.1f} tpy\n"
+                    f"Note: SCR can reduce NOx by >90%. Actual satellite data showed much higher for non-SCR.")
+        except Exception as e:
+            return f"Fout: geef aantal turbinák, pl. 30. {e}"
+
     def _load_config(self, config_path: str) -> None:
         try:
             with open(config_path, "r", encoding="utf-8") as f:
@@ -337,7 +369,7 @@ Vraag: {prompt}
 
 
 if __name__ == "__main__":
-    print("Nexus-AI met production-grade chip tools. Typ 'exit' om te stoppen.\n")
+    print("Nexus-AI met production-grade chip tools + AI infra. Typ 'exit' om te stoppen.\n")
     nexus = Nexus()
     while True:
         try:
