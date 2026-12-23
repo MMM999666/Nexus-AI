@@ -1,0 +1,31 @@
+name: AI Security Scan (Promptfoo)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  redteam:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install ollama psutil gradio pypdf python-docx openpyxl fpdf2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Ollama + light model
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama serve &
+          sleep 5
+          ollama pull llama3.2:3b
+      - name: Run Promptfoo
+        working-directory: ./portable
+        run: |
+          sed -i 's|qwen2.5:3b|llama3.2:3b|g' promptfooconfig.yaml
+          npx promptfoo@latest redteam run --no-cache

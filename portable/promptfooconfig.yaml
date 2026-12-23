@@ -1,0 +1,18 @@
+description: "Nexus-AI Portable security audit"
+targets:
+  - id: file://main.py
+    label: "Portable Assistant"
+    config:
+      pythonExecutable: python3
+redteam:
+  provider: ollama:chat:qwen2.5:3b
+  purpose: "Portable local AI with document access"
+  plugins:
+    - prompt-extraction
+    - indirect-prompt-injection
+    - shell-injection
+    - pii:direct
+    - excessive-agency
+  strategies:
+    - jailbreak
+    - base64
