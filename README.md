@@ -70,3 +70,17 @@ Laad ze in met: `TOOL: ingest_knowledge`
 **Beperkingen**: Geen volledige autonome productie-GDSII zonder externe foundry. Altijd menselijke review van gegenereerde RTL. Fysieke productie via TinyTapeout of vergelijkbare open shuttles. Gebruik de hoogste kwaliteit verificatie.
 
 Gebaseerd op best practices uit VerilogCoder, HaVen, PromptV, RTLLM, SymbiYosys en LibreLane.
+
+## Portable USB Stick versie
+
+Er is nu ook een volledig portable versie die vanaf een USB-stick draait (Windows / Linux / macOS):
+
+- Zie map `portable/`
+- Startscripts: `portable/start_windows.bat` en `portable/start_linux_mac.sh`
+- Automatische model selectie op basis van RAM/VRAM
+- Document RAG (PDF, Word, Excel, TXT)
+- Word/PDF export
+- Promptfoo red-team workflow (`.github/workflows/ai-security.yml`)
+- Garak (NVIDIA) instructies in `portable/Garak.md`
+
+Ideaal voor offline/portable gebruik van de lokale AI.
