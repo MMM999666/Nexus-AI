@@ -16,8 +16,8 @@ jobs:
           python-version: '3.11'
       - run: pip install ollama psutil gradio pypdf python-docx openpyxl fpdf2
       - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
+        # Geen node-version opgeven = gebruikt de default van de runner
+        # Werkt zowel met Node 20 (oudere/self-hosted) als Node 24 (huidige GitHub-hosted)
       - name: Install Ollama + light model
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
