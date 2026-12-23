@@ -9,6 +9,10 @@ on:
 jobs:
   redteam:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 24]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -16,8 +20,8 @@ jobs:
           python-version: '3.11'
       - run: pip install ollama psutil gradio pypdf python-docx openpyxl fpdf2
       - uses: actions/setup-node@v4
-        # Geen node-version opgeven = gebruikt de default van de runner
-        # Werkt zowel met Node 20 (oudere/self-hosted) als Node 24 (huidige GitHub-hosted)
+        with:
+          node-version: ${{ matrix.node-version }}
       - name: Install Ollama + light model
         run: |
           curl -fsSL https://ollama.com/install.sh | sh
