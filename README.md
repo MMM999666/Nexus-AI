@@ -3,9 +3,12 @@
 Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **production-grade open-source chip-design tools**.
 
 ## Belangrijke documenten
-- [PRODUCT.md](PRODUCT.md) — Productbeschrijving (voor subsidies en commercialisering)
-- [SETUP.md](SETUP.md) — Duidelijke installatie- en setupgids
-- [SUBSIDIE.md](SUBSIDIE.md) — Notities voor VLAIO en Roemeense SRL
+- [PRODUCT.md](PRODUCT.md) — Productbeschrijving
+- [PITCH.md](PITCH.md) — Korte pitch
+- [BUSINESS_PLAN.md](BUSINESS_PLAN.md) — Business plan outline
+- [SUBSIDIE.md](SUBSIDIE.md) — Subsidie-notities (VLAIO / Roemenië)
+- [SETUP.md](SETUP.md) — Installatie- en setupgids
+- [CHECKLIST.md](CHECKLIST.md) — Readiness checklist
 
 ## Functies
 - Lokale LLM (Ollama)
@@ -35,4 +38,4 @@ python nexus.py
 ## Portable versie
 Zie map `portable/` voor de USB-stick versie.
 
-**Status:** Functioneel prototype, klaar voor verdere productisering en subsidieaanvragen.
+**Status:** Functioneel prototype, klaar voor subsidie en eerste stappen richting commercialisering.
