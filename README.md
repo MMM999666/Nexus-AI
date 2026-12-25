@@ -36,18 +36,43 @@ python nexus.py
 ```
 
 ### Chip design voorbeelden
+
+**1. Volledige verification flow (aanbevolen)**
 ```
 TOOL: full_verification_flow(4-bit up/down counter met enable, synchronous reset en overflow detectie)
 ```
+Dit genereert RTL + self-checking testbench, simuleert met Icarus, en doet auto-fix als er fouten zijn.
 
+**2. Multi-agent Verilog + formal properties**
 ```
-TOOL: generate_verilog_multi(8-bit adder met carry)
+TOOL: generate_verilog_multi(8-bit adder met carry-in en carry-out)
 TOOL: generate_formal_properties(8-bit adder met carry)
-TOOL: yosys_synth(top.v)
+TOOL: formal_check(adder.v)
 ```
 
+**3. Simpele module + synthesen**
 ```
-auto Genereer een simple ALU, verifieer volledig en maak OpenLane config
+TOOL: generate_verilog(16-bit synchronous FIFO met full en empty flags)
+TOOL: generate_testbench(16-bit synchronous FIFO)
+TOOL: iverilog_sim(fifo.v,fifo_tb.v)
+TOOL: yosys_synth(fifo.v)
+```
+
+**4. OpenLane / LibreLane configuratie**
+```
+TOOL: generate_openlane_config(top)
+TOOL: openlane_flow(top)
+```
+
+**5. Autonome modus (meerdere stappen)**
+```
+auto Genereer een simple 8-bit ALU met AND, OR, ADD en SUB, verifieer volledig met testbench en formal properties, en maak een OpenLane config
+```
+
+**6. Kennis laden + gerichte vraag**
+```
+TOOL: ingest_knowledge
+TOOL: generate_verilog_multi(sky130-compatibele 4-bit ripple-carry adder volgens de geladen guidelines)
 ```
 
 ## Chip design tools
