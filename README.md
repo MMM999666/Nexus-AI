@@ -2,23 +2,14 @@
 
 Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (ComfyUI), **zelf-monitoring**, **auto-improve**, **autonome modus** en **production-grade open-source chip-design tools**.
 
-## Belangrijke documenten
-- [PRODUCT.md](PRODUCT.md) — Productbeschrijving
-- [PITCH.md](PITCH.md) — Korte pitch
-- [BUSINESS_PLAN.md](BUSINESS_PLAN.md) — Business plan outline
-- [SUBSIDIE.md](SUBSIDIE.md) — Subsidie-notities (VLAIO / Roemenië)
-- [SETUP.md](SETUP.md) — Installatie- en setupgids
-- [CHECKLIST.md](CHECKLIST.md) — Readiness checklist
-
 ## Functies
 - Lokale LLM (Ollama)
 - RAG + persistent vectorgeheugen
 - Verificatie- en correctieloop
 - Ingebouwde tools: calculator, bestanden, systeeminfo, TTS, image, ComfyUI
-- **Chip-design tools (hoogste open-source niveau)**
-  - Advanced multi-agent Verilog (Planner → Writer → Reviewer)
-  - Automatische testbench-generatie + self-checking
-  - Volledige verification loop
+- **Chip-design tools**
+  - Multi-agent Verilog (Planner → Writer → Reviewer)
+  - Automatische testbench + self-checking
   - Formal properties + SymbiYosys
   - Yosys-synthese + Icarus Verilog
   - LibreLane / OpenLane (sky130)
@@ -26,7 +17,7 @@ Lokale AI-agent met RAG, tools, verificatie-loop, multi-turn, TTS, image/video (
 - Portable USB-stick versie
 
 ## Installatie
-Zie [SETUP.md](SETUP.md) voor de volledige gids.
+Zie [SETUP.md](SETUP.md)
 
 ```bash
 git clone https://github.com/MMM999666/Nexus-AI.git
@@ -36,6 +27,4 @@ python nexus.py
 ```
 
 ## Portable versie
-Zie map `portable/` voor de USB-stick versie.
-
-**Status:** Functioneel prototype, klaar voor subsidie en eerste stappen richting commercialisering.
+Zie map `portable/`
